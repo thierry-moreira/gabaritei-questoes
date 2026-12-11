@@ -1,91 +1,328 @@
 {% extends "base_aluno.html" %}
 {% import 'macros/ui_components.html' as ui %}
-
+{% import 'components/sidebar_filtros.html' as filtros_ui with context %}
 {% block content %}
-<!-- Link para o novo CSS Premium -->
+<!-- Link para o CSS Premium -->
 <link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_cadernos.css') }}">
-
+<link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_questoes.css') }}">
 <div class="container py-4">
     <!-- Cabeçalho da Página -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 gap-3 animate-premium-up" style="--delay: 0;">
-        <div>
-            <h2 class="fw-bold mb-1" style="color: var(--texto-principal);">
-                <i class="bi bi-journal-bookmark-fill text-primary me-2"></i> Meus Cadernos
-            </h2>
-            <p class="text-muted small mb-0">Organize suas questões salvas em pastas personalizadas.</p>
+        <div class="d-flex align-items-start gap-3">
+            {% if pasta_atual %}
+                <a href="{{ url_for('caderno.meus_cadernos') }}"
+                   class="btn btn-outline-secondary caderno-back-btn flex-shrink-0"
+                   title="Voltar para Meus Cadernos"
+                   aria-label="Voltar para Meus Cadernos">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+            {% endif %}
+            <div>
+                <h2 class="fw-bold mb-1" style="color: var(--texto-principal);">
+                    <i class="bi bi-journal-bookmark-fill text-primary me-2"></i> Meus Cadernos
+                </h2>
+                {% if pasta_atual %}
+                    <nav aria-label="breadcrumb" class="mb-0">
+                        <ol class="breadcrumb mb-0 small">
+                            <li class="breadcrumb-item"><a href="{{ url_for('caderno.meus_cadernos') }}" class="text-decoration-none">Meus Cadernos</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">{{ pasta_atual.nome_pasta }}</li>
+                        </ol>
+                    </nav>
+                {% else %}
+                    <p class="text-muted small mb-0">Organize suas questões salvas em pastas personalizadas.</p>
+                {% endif %}
+            </div>
         </div>
-        
-        {# Botão persistente para garantir que o usuário sempre possa criar um caderno #}
-        <button class="btn btn-primary d-flex align-items-center gap-2 px-4 py-2 shadow-sm border-0" 
-                style="border-radius: 12px; font-weight: 600; background: var(--premium-accent);" 
-                data-bs-toggle="modal" data-bs-target="#modalNovoCaderno">
-            <i class="bi bi-plus-lg"></i> Novo Caderno
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            {% if not pasta_atual %}
+                <button class="btn btn-warning d-flex align-items-center gap-2 px-4 py-2 shadow-sm border-0"
+                        style="border-radius: 12px; font-weight: 600;"
+                        data-bs-toggle="modal" data-bs-target="#modalNovaPasta">
+                    <i class="bi bi-folder-plus"></i> Nova Pasta
+                </button>
+            {% endif %}
+            <button class="btn btn-primary d-flex align-items-center gap-2 px-4 py-2 shadow-sm border-0"
+                    style="border-radius: 12px; font-weight: 600; background: var(--premium-accent);"
+                    data-bs-toggle="modal" data-bs-target="#modalGerarCaderno">
+                <i class="bi bi-plus-lg"></i> Novo Caderno
+            </button>
+        </div>
     </div>
-
-    <!-- Grid de Cadernos -->
-    <div class="premium-grid">
-        {% if cadernos %}
+    {% if not pasta_atual and pastas %}
+        <div class="mb-5 animate-premium-up" style="--delay: 1;">
+            <h3 class="fw-semibold mb-3" style="color: var(--texto-principal);">
+                <i class="bi bi-folder-fill text-warning me-2"></i> Pastas ({{ pastas|length }}/50)
+            </h3>
+            <div class="premium-grid">
+                {% for p in pastas %}
+                    {% set total = p.total_cadernos if p.total_cadernos is defined else 0 %}
+                    {% call ui.render_card_base(
+                        title=p.nome_pasta,
+                        meta='Criado em: ' ~ p.criado_em[:10] ~ ' | ' ~ total ~ '/25 cadernos',
+                        delay=loop.index0 + 1
+                    ) %}
+                        <div class="folder-icon-wrapper mb-3" style="background: var(--warning-soft);">
+                            <i class="bi bi-folder-fill text-warning"></i>
+                        </div>
+                        <div class="pasta-progress mb-3">
+                            <div class="progress" style="height: 6px;" role="progressbar" aria-valuenow="{{ total }}" aria-valuemin="0" aria-valuemax="25">
+                                <div class="progress-bar bg-warning" style="width: {{ (total / 25 * 100) | round(0) }}%;"></div>
+                            </div>
+                            <small class="text-muted">{{ total }}/25 cadernos</small>
+                        </div>
+                        <div class="premium-tool-group mt-auto" data-id="{{ p.id_pasta }}" data-nome="{{ p.nome_pasta }}">
+                            <a href="{{ url_for('caderno.visualizar_pasta', id_pasta=p.id_pasta) }}"
+                               class="btn-caderno-open text-decoration-none flex-grow-1">
+                                Abrir Pasta
+                            </a>
+                            <button onclick="excluirPasta(this)" class="premium-btn-icon premium-btn-danger border-0" title="Excluir pasta e todos os cadernos">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </div>
+                    {% endcall %}
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+    <div class="premium-grid" id="cadernosGrid">
+        {% if cadernos or pastas %}
             {% for c in cadernos %}
+                {% set meta_caderno = 'Criado em: ' ~ c.criado_em[:10] %}
+                {% if c.id_pasta and not pasta_atual %}
+                    {% set pasta_nome = (pastas | selectattr('id_pasta', 'equalto', c.id_pasta) | map(attribute='nome_pasta') | first | default('')) %}
+                    {% set meta_caderno = meta_caderno ~ ' | Pasta: ' ~ pasta_nome %}
+                {% endif %}
                 {% call ui.render_card_base(
                     title=c.nome_caderno,
-                    meta='Criado em: ' ~ c.criado_em[:10],
+                    meta=meta_caderno,
                     delay=loop.index0 + 1
                 ) %}
-                    <!-- Ícone de Pasta -->
                     <div class="folder-icon-wrapper mb-3">
-                        <i class="bi bi-folder-fill"></i>
+                        <i class="bi bi-journal-bookmark-fill text-primary"></i>
                     </div>
-                    
                     <div class="premium-tool-group mt-auto" data-id="{{ c.id_caderno }}" data-nome="{{ c.nome_caderno }}">
-                        <a href="{{ url_for('caderno.visualizar_caderno', id_caderno=c.id_caderno) }}" 
+                        <a href="{{ url_for('caderno.visualizar_caderno', id_caderno=c.id_caderno) }}"
                            class="btn-caderno-open text-decoration-none flex-grow-1">
-                           Abrir Caderno
+                            Abrir Caderno
                         </a>
-                        <button onclick="excluirCaderno(this)" class="premium-btn-icon premium-btn-danger border-0">
-                            <i class="bi bi-trash3"></i>
-                        </button>
+                        <div class="dropdown">
+                            <button class="premium-btn-icon border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-three-dots"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="#" onclick="moverCaderno('{{ c.id_caderno }}', '{{ c.nome_caderno }}')"><i class="bi bi-folder-plus me-2"></i>Mover para pasta</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" onclick="excluirCaderno(this)"><i class="bi bi-trash3 me-2"></i>Excluir</a></li>
+                            </ul>
+                        </div>
                     </div>
                 {% endcall %}
             {% endfor %}
         {% else %}
-            <!-- Estado Vazio com CTA de busca -->
-            {{ ui.render_empty_state(
-                icon='folder2-open',
-                title='Sua biblioteca está vazia',
-                description='Você ainda não criou nenhum caderno de questões. Crie pastas para organizar seus estudos por matéria ou concurso.',
-                btn_text='Buscar Questões',
-                btn_target=url_for('questao.resolver_questoes')
-            ) }}
+            {% if pasta_atual %}
+                {{ ui.render_empty_state(
+                    icon='journal-plus',
+                    title='Esta pasta está vazia',
+                    description='Gere seu primeiro caderno dentro desta pasta usando os filtros de questões.',
+                    btn_text='Novo Caderno',
+                    btn_target='#modalGerarCaderno'
+                ) }}
+            {% else %}
+                {{ ui.render_empty_state(
+                    icon='folder2-open',
+                    title='Sua biblioteca está vazia',
+                    description='Você ainda não criou nenhum caderno de questões. Crie pastas para organizar seus estudos por matéria ou concurso.',
+                    btn_text='Buscar Questões',
+                    btn_target=url_for('questao.resolver_questoes')
+                ) }}
+            {% endif %}
         {% endif %}
     </div>
 </div>
-
-<!-- Modal Novo Caderno -->
-<div class="modal fade" id="modalNovoCaderno" tabindex="-1">
+<!-- Modal Nova Pasta -->
+<div class="modal fade" id="modalNovaPasta" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
-      <div class="modal-caderno-header">
+      <div class="modal-caderno-header" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
         <div class="d-flex justify-content-between align-items-center">
             <h5 class="modal-title fw-bold mb-0">
-                <i class="bi bi-folder-plus me-2"></i> Novo Caderno
+                <i class="bi bi-folder-plus me-2"></i> Nova Pasta
             </h5>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
       </div>
       <div class="modal-body p-4">
-        <label class="form-label fw-semibold text-muted small mb-3">NOME DO CADERNO</label>
+        <div class="alert alert-info small mb-3">
+            <i class="bi bi-info-circle me-1"></i> Limite: 50 pastas por usuário. Ao excluir uma pasta, todos os cadernos dentro dela são excluídos permanentemente.
+        </div>
+        <label class="form-label fw-semibold text-muted small mb-3">NOME DA PASTA</label>
         <div class="premium-input-group">
-            <i class="bi bi-tag"></i>
-            <input type="text" id="input-nome-caderno" class="form-control" placeholder="Ex: Direito Adm - PMPR" autocomplete="off">
+            <i class="bi bi-folder"></i>
+            <input type="text" id="input-nome-pasta" class="form-control" placeholder="Ex: Direito Administrativo" autocomplete="off">
         </div>
       </div>
       <div class="modal-footer border-0 p-4 pt-0">
         <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
-        <button type="button" class="btn btn-primary px-4 py-2 border-0" 
-                style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);" 
-                onclick="salvarNovoCaderno()">
-            Criar Caderno
+        <button type="button" class="btn btn-warning px-4 py-2 border-0"
+                style="border-radius: 12px; font-weight: 700;"
+                onclick="salvarNovaPasta(this)">
+            Criar Pasta
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Gerar Caderno por Filtros -->
+<div class="modal fade" id="modalGerarCaderno" tabindex="-1" data-pasta-fixa="{{ pasta_atual.id_pasta if pasta_atual else '' }}">
+  <div class="modal-dialog modal-dialog-centered caderno-modal-dialog">
+    <div class="modal-content border-0 shadow-lg caderno-modal-content">
+      <div class="modal-caderno-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="modal-title fw-bold mb-0">
+                <i class="bi bi-journal-plus me-2"></i> Novo Caderno por Filtros
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <form id="formGerarCaderno" class="caderno-modal-form" autocomplete="off">
+        <div class="modal-body caderno-modal-body">
+          <div class="caderno-modal-grid">
+            <div class="caderno-modal-filtros">
+              <div class="caderno-modal-filtros-head">
+                <div>
+                  <h6 class="fw-bold mb-1" style="color: var(--texto-principal);">Filtre as questões do caderno</h6>
+                  <p class="text-muted small mb-0">Os mesmos filtros da tela de Questões.</p>
+                </div>
+              </div>
+              {{ filtros_ui.render_filtros_campos(materias, bancas, orgaos, escolaridades, anos) }}
+            </div>
+
+            <aside class="caderno-resumo-panel">
+                <h6 class="fw-bold mb-2" style="color: var(--texto-principal);">
+                  <i class="bi bi-journal-check text-primary me-1"></i> Resumo do caderno
+                </h6>
+
+                <label class="form-label fw-semibold text-muted small mb-2">NOME DO CADERNO</label>
+                <div class="premium-input-group mb-3">
+                  <i class="bi bi-journal-bookmark"></i>
+                  <input type="text" id="gerar-nome-caderno" class="form-control"
+                         value="Caderno de Estudo" maxlength="120" placeholder="Ex: Direito Adm - PMPR">
+                </div>
+
+                <label class="form-label fw-semibold text-muted small mb-2">PASTA DE DESTINO</label>
+                {% if pasta_atual %}
+                  <input type="hidden" id="gerar-pasta-caderno" value="{{ pasta_atual.id_pasta }}">
+                  <div class="caderno-pasta-fixa mb-3">
+                    <i class="bi bi-folder-fill text-warning me-2"></i>{{ pasta_atual.nome_pasta }}
+                  </div>
+                {% else %}
+                  <select id="gerar-pasta-caderno" class="form-select mb-3" style="border-radius: 12px;">
+                      <option value="">Sem pasta (raiz)</option>
+                      {% for p in pastas %}
+                          <option value="{{ p.id_pasta }}">{{ p.nome_pasta }}</option>
+                      {% endfor %}
+                  </select>
+                {% endif %}
+
+                <div class="row g-3">
+                  <div class="col-6">
+                    <label class="form-label fw-semibold text-muted small mb-2">QUANTIDADE</label>
+                    <input type="number" id="gerar-quantidade" class="form-control" min="1" max="500"
+                           placeholder="Todas" title="Deixe em branco para incluir todas (máx. 500)" style="border-radius: 12px;">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label fw-semibold text-muted small mb-2">ORDEM</label>
+                    <select id="gerar-ordem" class="form-select" style="border-radius: 12px;">
+                      <option value="padrao">Padrão (ID)</option>
+                      <option value="aleatoria">Aleatória</option>
+                    </select>
+                  </div>
+                </div>
+                <p class="text-muted small mb-0 mt-2">Em branco inclui todas (máx. 500).</p>
+
+                <div class="caderno-filtros-ativos mt-3">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold small" style="color: var(--texto-principal);">
+                      Filtros ativos: <span id="caderno-filtros-count">0</span>
+                    </span>
+                    <button type="button" id="caderno-limpar-filtros"
+                            class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold">
+                      Limpar tudo
+                    </button>
+                  </div>
+                  <div id="caderno-chips" class="d-flex flex-wrap gap-2"></div>
+                  <p id="caderno-chips-vazio" class="text-muted small mb-0">
+                    Nenhum filtro ativo — todas as questões publicadas entram no caderno.
+                  </p>
+                </div>
+
+                <div class="caderno-contador-box mt-3" id="caderno-contador" data-estado="pendente">
+                  <div id="caderno-contador-loading" class="d-none">
+                    <span class="spinner-border spinner-border-sm text-primary me-2"></span>
+                    Contando questões...
+                  </div>
+                  <div id="caderno-contador-resultado" class="d-none">
+                    <div class="fw-bold" style="color: var(--texto-principal);">
+                      <span id="caderno-total">0</span> questões encontradas
+                    </div>
+                    <small class="text-muted">
+                      Serão adicionadas <strong id="caderno-qtd-efetiva">0</strong> questões.
+                    </small>
+                  </div>
+                  <div id="caderno-contador-vazio" class="d-none text-warning small">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    Nenhuma questão encontrada com esses filtros.
+                  </div>
+                </div>
+            </aside>
+          </div>
+        </div>
+        <div class="modal-footer caderno-modal-footer">
+          <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" id="btn-gerar-caderno" class="btn btn-primary px-4 py-2 border-0"
+                  style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);"
+                  onclick="gerarCadernoPorFiltros(this)" disabled>
+              <i class="bi bi-magic me-1"></i> Gerar caderno
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Mover Caderno -->
+<div class="modal fade" id="modalMoverCaderno" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+      <div class="modal-caderno-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="modal-title fw-bold mb-0">
+                <i class="bi bi-folder-plus me-2"></i> Mover Caderno
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <div class="modal-body p-4">
+        <input type="hidden" id="mover-caderno-id">
+        <label class="form-label fw-semibold text-muted small mb-3">Caderno: <span id="mover-caderno-nome" class="text-dark"></span></label>
+        <label class="form-label fw-semibold text-muted small mb-3">DESTINO</label>
+        <select id="select-pasta-destino" class="form-select" style="border-radius: 12px;">
+            <option value="">-- Remover da pasta (raiz) --</option>
+            {% if not pasta_atual and pastas %}
+                {% for p in pastas %}
+                    <option value="{{ p.id_pasta }}">{{ p.nome_pasta }} ({{ p.total_cadernos if p.total_cadernos is defined else 0 }}/25)</option>
+                {% endfor %}
+            {% elif pasta_atual %}
+                <option value="{{ pasta_atual.id_pasta }}">{{ pasta_atual.nome_pasta }} ({{ pasta_atual.total_cadernos if pasta_atual.total_cadernos is defined else 0 }}/25)</option>
+            {% endif %}
+        </select>
+      </div>
+      <div class="modal-footer border-0 p-4 pt-0">
+        <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary px-4 py-2 border-0"
+                style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);"
+                onclick="confirmarMoverCaderno(this)">
+            Mover
         </button>
       </div>
     </div>
@@ -95,4 +332,5 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/meus_cadernos.js') }}"></script>
+<script src="{{ url_for('static', filename='js/criador_caderno.js') }}"></script>
 {% endblock %}

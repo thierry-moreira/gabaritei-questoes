@@ -44,6 +44,19 @@
     transform: translateY(-2px);
 }
 
+/* Botão de voltar no cabeçalho (mesmo padrão dos demais ambientes) */
+.caderno-back-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    margin-top: 2px;
+    font-size: 1.05rem;
+}
+
 /* Modal e Input Styles */
 .modal-caderno-header {
     background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
@@ -69,4 +82,760 @@
     border-radius: 12px !important;
     border: 1px solid var(--border-color);
     background: rgba(var(--bs-body-bg-rgb), 0.5);
+}
+
+/* ===== ESTILOS PARA PASTAS ===== */
+
+/* Card de Pasta (cor âmbar/laranja para diferenciar dos cadernos) */
+.premium-card.pasta-card .folder-icon-wrapper {
+    background: var(--warning-soft);
+    color: var(--warning-color);
+}
+
+.premium-card.pasta-card:hover .folder-icon-wrapper {
+    background: var(--warning-color);
+    color: white;
+}
+
+.premium-card.pasta-card .folder-icon-wrapper i {
+    color: var(--warning-color);
+}
+
+/* Badge de progresso da pasta */
+.pasta-progress {
+    margin-top: 0.5rem;
+}
+
+.pasta-progress .progress {
+    background-color: var(--warning-soft);
+    border-radius: 3px;
+}
+
+.pasta-progress .progress-bar {
+    background-color: var(--warning-color);
+    transition: width 0.3s ease;
+}
+
+.pasta-progress small {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+}
+
+/* Header do modal de pasta (gradiente âmbar) */
+.modal-caderno-header.pasta-header {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+/* Badge de contador de pastas no header */
+.pasta-count-badge {
+    background: var(--warning-soft);
+    color: var(--warning-color);
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+/* Breadcrumb da pasta */
+.breadcrumb {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.breadcrumb-item + .breadcrumb-item::before {
+    color: var(--texto-secundario);
+    content: "/ ";
+}
+
+/* Grid de pastas/cadernos */
+.premium-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+}
+
+/* O empty state ocupa o grid inteiro, mas mantém a medida dos cards do sistema. */
+#cadernosGrid > .col-12 {
+    grid-column: 1 / -1;
+}
+
+#cadernosGrid .premium-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 26rem;
+    min-height: 21rem;
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding: 2rem;
+}
+
+/* Dropdown do mover caderno */
+.dropdown-menu {
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.dropdown-item {
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+}
+
+.dropdown-item i {
+    width: 1.25rem;
+    text-align: center;
+}
+
+/* Alert no modal de pasta */
+.modal-body .alert-info {
+    border-color: var(--warning-soft);
+    background-color: var(--warning-soft);
+    color: var(--warning-color);
+}
+
+/* Botão warning para pastas */
+.btn-warning {
+    background: var(--warning-color) !important;
+    border-color: var(--warning-color) !important;
+    color: white !important;
+}
+
+.btn-warning:hover {
+    filter: brightness(1.1);
+    transform: translateY(-2px);
+}
+
+[data-bs-theme="dark"] .btn-warning {
+    color: #111827 !important;
+}
+
+/* Progress bar da pasta */
+.pasta-progress .progress {
+    height: 6px;
+    border-radius: 3px;
+    background-color: var(--warning-soft);
+    overflow: hidden;
+}
+
+.pasta-progress .progress-bar {
+    background-color: var(--warning-color);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+/* Card de pasta hover effect */
+.premium-card.pasta-card:hover {
+    box-shadow: 0 0.75rem 1.5rem rgba(245, 158, 11, 0.2);
+    border-color: var(--warning-color);
+}
+
+/* Breadcrumb container */
+nav[aria-label="breadcrumb"] {
+    margin-bottom: 0;
+}
+
+nav[aria-label="breadcrumb"] .breadcrumb {
+    padding: 0.5rem 0;
+    margin: 0;
+}
+
+/* Estados vazios específicos para pastas */
+.empty-state-pasta {
+    text-align: center;
+    padding: 3rem 1.5rem;
+}
+
+.empty-state-pasta i {
+    font-size: 3rem;
+    color: var(--warning-color);
+    margin-bottom: 1rem;
+}
+
+/* Animações */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-premium-up {
+    animation: fadeInUp 0.5s ease forwards;
+    opacity: 0;
+}
+
+.animate-premium-up[style*="--delay: 0"] { animation-delay: 0ms; }
+.animate-premium-up[style*="--delay: 1"] { animation-delay: 100ms; }
+.animate-premium-up[style*="--delay: 2"] { animation-delay: 200ms; }
+.animate-premium-up[style*="--delay: 3"] { animation-delay: 300ms; }
+.animate-premium-up[style*="--delay: 4"] { animation-delay: 400ms; }
+.animate-premium-up[style*="--delay: 5"] { animation-delay: 500ms; }
+.animate-premium-up[style*="--delay: 6"] { animation-delay: 600ms; }
+
+/* Responsivo */
+@media (max-width: 768px) {
+    .premium-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .d-flex.flex-wrap.gap-2 {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .d-flex.flex-wrap.gap-2 .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* ===== CRIADOR DE CADERNO POR FILTROS ===== */
+
+.caderno-resumo-panel {
+    background: var(--card-bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.25rem;
+    position: sticky;
+    top: 0;
+}
+
+.caderno-pasta-fixa {
+    display: flex;
+    align-items: center;
+    background: var(--warning-soft);
+    border: 1px solid var(--warning-soft);
+    color: var(--warning-color);
+    border-radius: 12px;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.caderno-filtros-ativos {
+    background: var(--card-bg);
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    padding: 0.85rem;
+}
+
+.caderno-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    background: var(--premium-accent-soft);
+    border: 1px solid var(--primary-border);
+    color: var(--premium-accent);
+    border-radius: 100px;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: all 0.2s ease;
+}
+
+.caderno-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.caderno-chip i {
+    font-size: 0.6rem;
+    opacity: 0.65;
+    flex-shrink: 0;
+}
+
+.caderno-chip:hover {
+    background: var(--premium-accent);
+    border-color: var(--premium-accent);
+    color: #fff;
+}
+
+[data-bs-theme="dark"] .caderno-chip {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--border-color);
+    color: var(--texto-principal);
+}
+
+[data-bs-theme="dark"] .caderno-chip:hover {
+    background: var(--premium-accent);
+    border-color: var(--premium-accent);
+    color: #fff;
+}
+
+.caderno-contador-box {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 1rem;
+    font-size: 0.9rem;
+    transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.caderno-contador-box[data-estado="resultado"] {
+    background: var(--success-soft);
+    border-color: var(--success-border);
+}
+
+.caderno-contador-box[data-estado="vazio"] {
+    background: var(--warning-soft);
+    border-color: var(--warning-soft);
+}
+
+.caderno-contador-box #caderno-contador-vazio {
+    color: var(--warning-color) !important;
+}
+
+.caderno-contador-box #caderno-contador-loading {
+    color: var(--texto-secundario);
+}
+
+#modalGerarCaderno .modal-body {
+    background: var(--card-bg);
+}
+
+/* ===== Estrutura do modal de geração ===== */
+#modalGerarCaderno .caderno-modal-dialog {
+    width: calc(100vw - 2rem);
+    max-width: 1240px;
+    margin: 1rem auto;
+}
+
+#modalGerarCaderno .caderno-modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+#modalGerarCaderno .modal-caderno-header {
+    flex-shrink: 0;
+    padding: 1.15rem 1.5rem;
+}
+
+#modalGerarCaderno .caderno-modal-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+#modalGerarCaderno .caderno-modal-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 1.15rem 1.5rem;
+    background: var(--card-bg);
+}
+
+#modalGerarCaderno .caderno-modal-grid {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 26vw, 350px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1.25rem;
+    min-height: 0;
+}
+
+#modalGerarCaderno .caderno-modal-filtros {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 0;
+}
+
+#modalGerarCaderno .caderno-modal-filtros-head {
+    flex-shrink: 0;
+}
+
+#modalGerarCaderno .caderno-modal-filtros .filtros-campos {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#modalGerarCaderno .caderno-modal-footer {
+    flex-shrink: 0;
+    padding: 1rem 1.5rem;
+    border: 0;
+    border-top: 1px solid var(--border-color) !important;
+    background: var(--card-bg);
+}
+
+#modalGerarCaderno .caderno-resumo-panel {
+    position: relative;
+    top: auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.15rem 1.25rem;
+}
+
+/* ===== Workspace de filtros em abas ===== */
+.caderno-filtros-workspace {
+    display: grid;
+    flex: 1;
+    grid-template-columns: clamp(160px, 14vw, 180px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.85rem;
+    min-height: 0;
+}
+
+.caderno-filtros-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+    padding: 6px;
+    overflow-y: auto;
+    background: var(--card-bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+}
+
+.caderno-filtros-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.58rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--texto-secundario);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.caderno-filtros-tab i {
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    opacity: 0.8;
+}
+
+.caderno-filtros-tab-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.caderno-filtros-tab:hover {
+    background: var(--primary-soft);
+    color: var(--texto-principal);
+}
+
+.caderno-filtros-tab:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 1px;
+}
+
+.caderno-filtros-tab.is-active {
+    background: var(--premium-accent-soft);
+    border-color: var(--primary-border);
+    color: var(--premium-accent);
+    box-shadow: inset 3px 0 0 var(--premium-accent);
+}
+
+.caderno-filtros-tab-badge {
+    flex-shrink: 0;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--premium-accent);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+}
+
+.caderno-filtros-paineis {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.caderno-filtros-painel {
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+}
+
+.caderno-filtros-painel.is-active {
+    display: flex;
+    flex: 1;
+}
+
+.caderno-filtros-painel-head {
+    flex-shrink: 0;
+    margin-bottom: 0.65rem;
+}
+
+.caderno-filtros-painel-head h6 {
+    margin: 0 0 0.15rem;
+    color: var(--texto-principal);
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.caderno-filtros-painel-head p {
+    margin: 0;
+    color: var(--texto-secundario);
+    font-size: 0.78rem;
+}
+
+.caderno-filtros-painel-corpo {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.caderno-filtros-painel-corpo--duplo {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.85rem;
+}
+
+.caderno-filtro-grupo {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.caderno-filtro-grupo > .filter-select {
+    max-width: 420px;
+}
+
+/* No modal, o título do grupo vira cabeçalho de coluna apenas no painel duplo. */
+#modalGerarCaderno .caderno-filtro-grupo .filter-section-title {
+    display: none;
+}
+
+#modalGerarCaderno .caderno-filtros-painel[data-painel="materias"] .caderno-filtro-grupo .filter-section-title {
+    display: flex;
+    margin-bottom: 0.5rem;
+    font-size: 0.7rem;
+}
+
+#modalGerarCaderno .caderno-filtros-painel .filter-card {
+    margin-bottom: 0 !important;
+    padding: 0.85rem;
+    background: var(--card-bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+}
+
+#modalGerarCaderno .caderno-filtros-painel[data-painel="materias"] .filter-card,
+#modalGerarCaderno .caderno-filtros-painel[data-painel="banca"] .filter-card,
+#modalGerarCaderno .caderno-filtros-painel[data-painel="orgao"] .filter-card,
+#modalGerarCaderno .caderno-filtros-painel[data-painel="ano"] .filter-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+#modalGerarCaderno .caderno-filtros-painel[data-painel="id"] .filter-card,
+#modalGerarCaderno .caderno-filtros-painel[data-painel="modalidade"] .filter-card {
+    flex: 0 0 auto;
+}
+
+#modalGerarCaderno .caderno-filtros-painel .filter-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none !important;
+    padding-right: 8px;
+    overflow-y: auto;
+}
+
+#modalGerarCaderno .caderno-filtros-painel[data-painel="id"] .filter-card input.form-control {
+    max-width: 260px;
+}
+
+/* Modalidade em cartões lado a lado */
+#modalGerarCaderno .caderno-filtros-painel[data-painel="modalidade"] .filter-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+}
+
+#modalGerarCaderno .caderno-filtros-painel[data-painel="modalidade"] .item-filtro {
+    margin: 0;
+    padding: 0.75rem 0.85rem 0.75rem 2.6rem !important;
+    background: var(--card-bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+#modalGerarCaderno .caderno-filtros-painel[data-painel="modalidade"] .item-filtro:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+}
+
+/* Ano em grade para aproveitar a largura */
+#modalGerarCaderno .caderno-filtros-painel[data-painel="ano"] #list-anos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.1rem 0.75rem;
+    align-content: start;
+}
+
+#modalGerarCaderno .filter-search-input.form-control,
+#modalGerarCaderno .filter-select.form-select,
+#modalGerarCaderno .caderno-resumo-panel .form-control,
+#modalGerarCaderno .caderno-resumo-panel .form-select {
+    background: var(--card-bg);
+    color: var(--texto-principal);
+    border-color: var(--border-color);
+}
+
+#btn-gerar-caderno:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 1100px) {
+    #modalGerarCaderno .caderno-modal-dialog {
+        max-width: none;
+    }
+
+    #modalGerarCaderno .caderno-modal-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        grid-auto-rows: max-content;
+        align-content: start;
+        overflow-y: auto;
+    }
+
+    #modalGerarCaderno .caderno-modal-filtros {
+        height: 465px;
+        min-height: 465px;
+    }
+
+    #modalGerarCaderno .caderno-resumo-panel {
+        position: static;
+        overflow-y: visible;
+    }
+
+    .caderno-filtros-workspace {
+        grid-template-columns: 160px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    #modalGerarCaderno .caderno-modal-content {
+        max-height: calc(100vh - 1rem);
+        border-radius: 16px;
+    }
+
+    #modalGerarCaderno .caderno-modal-body {
+        padding: 1rem !important;
+        overflow-y: auto;
+    }
+
+    #modalGerarCaderno .caderno-modal-footer {
+        padding: 0.85rem 1rem !important;
+    }
+
+    #modalGerarCaderno .caderno-modal-grid {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        gap: 1rem;
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    #modalGerarCaderno .caderno-modal-filtros {
+        height: auto;
+        min-height: 0;
+    }
+
+    .caderno-filtros-workspace {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        gap: 0.7rem;
+        height: auto;
+        min-height: 0;
+    }
+
+    .caderno-filtros-nav {
+        flex: 0 0 auto;
+        flex-direction: row;
+        min-height: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 4px;
+        scrollbar-width: thin;
+    }
+
+    .caderno-filtros-tab {
+        width: auto;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .caderno-filtros-paineis,
+    .caderno-filtros-painel.is-active {
+        flex: 0 0 auto;
+        min-height: 0;
+    }
+
+    #modalGerarCaderno .caderno-filtros-painel .filter-card {
+        flex: 0 0 auto;
+    }
+
+    #modalGerarCaderno .caderno-filtros-painel .filter-list {
+        flex: 0 0 auto;
+        max-height: 280px !important;
+    }
+
+    #modalGerarCaderno .caderno-filtros-painel-corpo--duplo {
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+    }
+
+    #modalGerarCaderno .caderno-filtros-painel[data-painel="ano"] #list-anos {
+        max-height: 280px !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #modalGerarCaderno .caderno-filtros-painel[data-painel="modalidade"] .filter-card {
+        grid-template-columns: 1fr;
+    }
+
+    #modalGerarCaderno .caderno-resumo-panel {
+        overflow: visible;
+    }
 }

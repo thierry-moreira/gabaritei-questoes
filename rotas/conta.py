@@ -133,6 +133,8 @@ def resetar_dados_conta():
 
         safe_execute(supabase.table("cadernos").delete().eq("id_usuario", user_id))
 
+        safe_execute(supabase.table("pastas").delete().eq("id_usuario", user_id))
+
         safe_execute(supabase.table("filtros_salvos").delete().eq("id_usuario", user_id))
 
         safe_execute(supabase.table("flashcard_categorias").delete().eq("id_usuario", user_id))

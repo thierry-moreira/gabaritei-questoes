@@ -254,7 +254,8 @@ app.jinja_env.filters['slugify'] = slugify
 
 @app.context_processor
 def inject_global_data():
-    if not current_user or not current_user.is_authenticated:
+    # current_user is a LocalProxy from Flask-Login; Pyrefly false positive on coroutine check
+    if not current_user or not current_user.is_authenticated:  # type: ignore[attr-defined]
         return dict(global_streak=0)
 
     total_flashcards = 0

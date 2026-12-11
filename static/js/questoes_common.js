@@ -767,97 +767,21 @@ function confirmarSalvar(idCaderno) {
 }
 
 // 6. Lógica de Filtros (Busca em Tempo Real, Cascata e Gerenciamento)
+// O comportamento visual dos campos vive em `filtros_questoes.js` (módulo
+// compartilhado com o criador de cadernos). Aqui só delegamos e mantemos o
+// modal de filtros salvos, que é exclusivo da tela de Questões.
 window.initFilterSearch = function () {
-    document.querySelectorAll('.filter-search').forEach(input => {
-        input.addEventListener('input', function () {
-            const termo = this.value.toLowerCase();
-            const targetId = this.getAttribute('data-target');
-            const container = document.getElementById(targetId);
-            if (!container) return;
-
-            const itens = container.querySelectorAll('.item-filtro');
-            itens.forEach(item => {
-                const texto = item.textContent.toLowerCase();
-                item.style.display = texto.includes(termo) ? 'block' : 'none';
-            });
-        });
-    });
+    if (window.FiltrosQuestoes) {
+        window.FiltrosQuestoes.initBusca(document);
+    }
 };
 
 window.initFilterCascades = function () {
-    // A. Cascata de Matérias -> Assuntos
-    const checksMateria = document.querySelectorAll('.check-materia');
-    const containerAssuntos = document.getElementById('list-assuntos');
-
-    if (checksMateria.length > 0 && containerAssuntos) {
-        function carregarAssuntos() {
-            const selecionadas = Array.from(document.querySelectorAll('.check-materia:checked')).map(c => c.value);
-            if (selecionadas.length === 0) {
-                containerAssuntos.innerHTML = '<p class="text-muted small text-center my-4">Marque uma ou mais matérias para carregar os assuntos...</p>';
-                return;
-            }
-
-            containerAssuntos.innerHTML = '<div class="text-center my-4 small"><div class="spinner-border spinner-border-sm text-primary"></div> <span class="text-muted">Carregando assuntos...</span></div>';
-
-            fetch('/api/get_assuntos_cascata', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ids_materias: selecionadas })
-            })
-                .then(res => res.json())
-                .then(data => {
-                    // Ordenar tópicos em ordem alfabética
-                    data.sort((a, b) => a.nome.localeCompare(b.nome));
-                    
-                    let html = '';
-                    data.forEach(topico => {
-                        // Ordenar subtopicos em ordem alfabética
-                        if (topico.subtopicos) {
-                            topico.subtopicos.sort((a, b) => a.nome.localeCompare(b.nome));
-                        }
-                        html += `
-                    <div class="item-filtro mb-2 border-bottom pb-1">
-                        <div class="form-check">
-                            <input class="form-check-input check-pai" type="checkbox" name="id_topico" value="${topico.id}" id="t${topico.id}">
-                            <label class="form-check-label fw-bold small" for="t${topico.id}">${topico.nome}</label>
-                        </div>
-                        <div class="ms-3 mt-1 border-start ps-2">
-                            ${topico.subtopicos.map(sub => `
-                                <div class="form-check">
-                                    <input class="form-check-input check-filho" type="checkbox" name="id_subtopico" value="${sub.id}" id="s${sub.id}" data-pai="${topico.id}">
-                                    <label class="form-check-label small text-muted" for="s${sub.id}">${sub.nome}</label>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>`;
-                    });
-                    containerAssuntos.innerHTML = html || '<p class="text-muted small text-center my-4">Nenhum assunto encontrado.</p>';
-
-                    // Listener para selecionar filhos automaticamente
-                    containerAssuntos.querySelectorAll('.check-pai').forEach(p => {
-                        p.addEventListener('change', function () {
-                            containerAssuntos.querySelectorAll(`.check-filho[data-pai="${this.value}"]`).forEach(f => f.checked = this.checked);
-                        });
-                    });
-                })
-                .catch(err => {
-                    containerAssuntos.innerHTML = '<p class="text-danger small text-center my-4">Erro ao carregar assuntos.</p>';
-                });
-        }
-
-        checksMateria.forEach(c => c.addEventListener('change', carregarAssuntos));
-        // Disparar inicial se houver algo marcado
-        if (document.querySelectorAll('.check-materia:checked').length > 0) carregarAssuntos();
+    if (window.FiltrosQuestoes) {
+        window.FiltrosQuestoes.initCascatas(document);
     }
 
-    // B. Cascata de Órgão -> Cargo
-    document.querySelectorAll('.check-orgao-pai').forEach(pai => {
-        pai.addEventListener('change', function () {
-            document.querySelectorAll(`.check-cargo-filho[data-pai="${this.value}"]`).forEach(f => f.checked = this.checked);
-        });
-    });
-
-    // C. Modal Salvar Filtro (Popula o hidden intent)
+    // Modal Salvar Filtro (Popula o hidden intent)
     const modalSalvarFiltro = document.getElementById('modalSalvarFiltro');
     if (modalSalvarFiltro) {
         modalSalvarFiltro.addEventListener('show.bs.modal', function () {

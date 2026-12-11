@@ -47,6 +47,120 @@ class TestCadernoBlueprint(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Meus Favoritos", response.data.decode('utf-8'))
 
+    @patch('rotas.caderno.carregar_catalogos_filtros')
+    @patch('rotas.caderno.safe_execute')
+    @patch('flask_login.utils._get_user')
+    def test_meus_cadernos_conta_cadernos_das_pastas(
+        self, mock_get_user, mock_safe_execute, mock_catalogos
+    ):
+        """O card da pasta mostra a contagem real e dispensa o empty state global."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        res_pastas = MagicMock()
+        res_pastas.data = [
+            {"id_pasta": 7, "nome_pasta": "Teste", "criado_em": "2026-12-10T10:00:00"},
+            {"id_pasta": 8, "nome_pasta": "Direito", "criado_em": "2026-12-09T10:00:00"},
+        ]
+        res_contagem = MagicMock()
+        res_contagem.data = [
+            {"id_pasta": 7},
+            {"id_pasta": 7},
+            {"id_pasta": None},
+        ]
+        res_cadernos = MagicMock()
+        res_cadernos.data = []
+        mock_safe_execute.side_effect = [res_pastas, res_contagem, res_cadernos]
+        mock_catalogos.return_value = {
+            'materias': [],
+            'bancas': [],
+            'orgaos': [],
+            'escolaridades': [],
+            'anos': [],
+        }
+
+        response = self.client.get('/aluno/meus_cadernos')
+        html = response.data.decode('utf-8')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Teste', html)
+        self.assertIn('2/25 cadernos', html)
+        self.assertIn('0/25 cadernos', html)
+        self.assertNotIn('Sua biblioteca está vazia', html)
+
+    @patch('rotas.caderno.carregar_catalogos_filtros')
+    @patch('rotas.caderno.safe_execute')
+    @patch('flask_login.utils._get_user')
+    def test_meus_cadernos_vazio_mantem_empty_state(
+        self, mock_get_user, mock_safe_execute, mock_catalogos
+    ):
+        """Sem cadernos e sem pastas, a mensagem de biblioteca vazia aparece."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        res_pastas = MagicMock()
+        res_pastas.data = []
+        res_cadernos = MagicMock()
+        res_cadernos.data = []
+        mock_safe_execute.side_effect = [res_pastas, res_cadernos]
+        mock_catalogos.return_value = {
+            'materias': [],
+            'bancas': [],
+            'orgaos': [],
+            'escolaridades': [],
+            'anos': [],
+        }
+
+        response = self.client.get('/aluno/meus_cadernos')
+        html = response.data.decode('utf-8')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Sua biblioteca está vazia', html)
+
+    @patch('rotas.caderno.carregar_catalogos_filtros')
+    @patch('rotas.caderno.safe_execute')
+    @patch('flask_login.utils._get_user')
+    def test_visualizar_pasta_conta_cadernos_e_volta_no_topo(
+        self, mock_get_user, mock_safe_execute, mock_catalogos
+    ):
+        """A pasta com cadernos não exibe vazio e o contador reflete o conteúdo."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        res_pasta = MagicMock()
+        res_pasta.data = [{"id_pasta": 7, "nome_pasta": "Teste"}]
+        res_cadernos = MagicMock()
+        res_cadernos.data = [
+            {"id_caderno": 1, "nome_caderno": "teste 1", "criado_em": "2026-12-10T10:00:00"},
+            {"id_caderno": 2, "nome_caderno": "teste 2", "criado_em": "2026-12-10T11:00:00"},
+        ]
+        mock_safe_execute.side_effect = [res_pasta, res_cadernos]
+        mock_catalogos.return_value = {
+            'materias': [],
+            'bancas': [],
+            'orgaos': [],
+            'escolaridades': [],
+            'anos': [],
+        }
+
+        response = self.client.get('/aluno/pasta/7')
+        html = response.data.decode('utf-8')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('teste 1', html)
+        self.assertIn('2/25', html)
+        self.assertIn('caderno-back-btn', html)
+        self.assertNotIn('Esta pasta está vazia', html)
+
     @patch('rotas.caderno.supabase')
     @patch('flask_login.utils._get_user')
     def test_visualizar_caderno_com_historico(self, mock_get_user, mock_supabase):
@@ -415,6 +529,309 @@ class TestCadernoBlueprint(unittest.TestCase):
         dados = response.get_json()
         self.assertFalse(dados["success"])
         self.assertEqual(dados["error"], "Formato do ID da questão inválido.")
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_visualizar_caderno_respeita_ordem(self, mock_get_user, mock_supabase):
+        """A ordem gravada em caderno_questoes define a ordem de exibição."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000007'
+        mocks = {
+            nome: MagicMock()
+            for nome in ('cadernos', 'caderno_questoes', 'view_questoes_completa', 'historico_respostas')
+        }
+        mock_supabase.table.side_effect = lambda nome: mocks[nome]
+
+        mock_res_nome = MagicMock()
+        mock_res_nome.data = [{"nome_caderno": "Caderno Ordenado"}]
+        mock_res_ids = MagicMock()
+        mock_res_ids.data = [
+            {"id_questao": 11, "ordem": 2},
+            {"id_questao": 10, "ordem": 1},
+        ]
+        mock_res_detalhes = MagicMock()
+        mock_res_detalhes.data = [
+            {"id_questao": 11, "enunciado": "Questao 11", "alternativas_questao": []},
+            {"id_questao": 10, "enunciado": "Questao 10", "alternativas_questao": []},
+        ]
+        mock_res_historico = MagicMock()
+        mock_res_historico.data = []
+
+        mocks['cadernos'].select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = mock_res_nome
+        mocks['caderno_questoes'].select.return_value.eq.return_value.eq.return_value.execute.return_value = mock_res_ids
+        mocks['view_questoes_completa'].select.return_value.in_.return_value.execute.return_value = mock_res_detalhes
+        mocks['historico_respostas'].select.return_value.eq.return_value.in_.return_value.execute.return_value = mock_res_historico
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}')
+        self.assertEqual(response.status_code, 200)
+
+        mocks['caderno_questoes'].select.assert_called_with('id_questao, ordem')
+        html = response.data.decode('utf-8')
+        self.assertLess(html.index('Questao 10'), html.index('Questao 11'))
+
+    @patch('rotas.caderno.carregar_catalogos_filtros')
+    @patch('rotas.caderno.safe_execute')
+    @patch('flask_login.utils._get_user')
+    def test_meus_cadernos_renderiza_criador_por_filtros(
+        self, mock_get_user, mock_safe_execute, mock_catalogos
+    ):
+        """O modal de geração carrega o mesmo macro de filtros da tela de Questões."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mock_res = MagicMock()
+        mock_res.data = []
+        mock_safe_execute.return_value = mock_res
+
+        mock_catalogos.return_value = {
+            'materias': [{'id_materia': 15, 'nome_materia': 'Português'}],
+            'bancas': [{'id_banca': 7, 'nome_banca': 'FGV'}],
+            'orgaos': [{
+                'id_orgao': 1,
+                'nome_orgao': 'TRF',
+                'cargos': [{'id_cargo': 2, 'id_orgao': 1, 'nome_cargo': 'Analista'}],
+            }],
+            'escolaridades': [{'id_nivel': 3, 'descritivo_nivel': 'Superior'}],
+            'anos': ['2024', '2023'],
+        }
+
+        response = self.client.get('/aluno/meus_cadernos')
+        self.assertEqual(response.status_code, 200)
+
+        html = response.data.decode('utf-8')
+        self.assertIn('data-filtros-campos', html)
+        self.assertIn('id="modalGerarCaderno"', html)
+        self.assertIn('id="gerar-nome-caderno"', html)
+        self.assertIn('id="m15"', html)
+        self.assertIn('id="b7"', html)
+        self.assertIn('id="o1"', html)
+        self.assertIn('id="c2"', html)
+        self.assertIn('id="ano2024"', html)
+        self.assertIn('criador_caderno.js', html)
+
+    # -------------------------------------------------------------------------
+    # Testes do criador de cadernos por filtros (contagem + geração)
+    # -------------------------------------------------------------------------
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_contar_questoes_caderno_normaliza_filtros(self, mock_get_user, mock_supabase):
+        """A contagem usa a mesma normalização da tela e responde com o limite."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        with patch('rotas.caderno.contar_questoes', return_value=42) as mock_contar:
+            response = self.client.post('/api/cadernos/contar', json={
+                "filtros": {
+                    "id_materia": ["15", "lixo", "15"],
+                    "ano": ["2024", "24"],
+                    "status": "status_invalido",
+                }
+            })
+
+        self.assertEqual(response.status_code, 200)
+        dados = response.get_json()
+        self.assertTrue(dados["success"])
+        self.assertEqual(dados["total"], 42)
+        self.assertEqual(dados["limite"], 500)
+        self.assertEqual(dados["total_limitado"], 42)
+
+        filtros = mock_contar.call_args.args[0]
+        self.assertEqual(filtros["id_materia"], ["15"])
+        self.assertEqual(filtros["ano"], ["2024"])
+        self.assertEqual(filtros["status"], "todas")
+
+    @patch('rotas.caderno.carregar_historico_respostas', return_value=([10, 11], [10], [11]))
+    @patch('rotas.caderno.contar_questoes', return_value=11)
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_contar_questoes_com_status_usa_historico(
+        self, mock_get_user, mock_supabase, mock_contar, mock_historico
+    ):
+        """Status diferente de 'todas' carrega o histórico do aluno atual."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        response = self.client.post('/api/cadernos/contar', json={
+            "filtros": {"status": "acertos"}
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["total"], 11)
+        args, kwargs = mock_historico.call_args
+        self.assertEqual(args[0], 12345)
+        self.assertIs(kwargs["cliente"], mock_supabase)
+        self.assertEqual(mock_contar.call_args.kwargs["historico"], ([10, 11], [10], [11]))
+
+    @patch('rotas.caderno.safe_execute')
+    @patch('rotas.caderno.selecionar_ids_questoes', return_value=[10, 11, 12])
+    @patch('rotas.caderno.contar_questoes', return_value=10)
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_gerar_caderno_por_filtros_sucesso(
+        self, mock_get_user, mock_supabase, mock_contar, mock_selecionar, mock_safe_execute
+    ):
+        """Gera o caderno via RPC única, enviando IDs reexecutados no backend."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mock_rpc_res = MagicMock()
+        mock_rpc_res.data = [{"id_caderno": "00000000-0000-4000-8000-000000000008", "total": 3}]
+        mock_safe_execute.return_value = mock_rpc_res
+
+        response = self.client.post('/api/cadernos/gerar', json={
+            "nome": "  Direito Administrativo  ",
+            "id_pasta": None,
+            "quantidade": 3,
+            "ordem": "aleatoria",
+            "filtros": {"id_materia": ["15"], "ano": ["2024"]},
+        })
+
+        self.assertEqual(response.status_code, 200)
+        dados = response.get_json()
+        self.assertTrue(dados["success"])
+        self.assertEqual(dados["total_questoes"], 3)
+        self.assertEqual(
+            dados["caderno"]["id_caderno"],
+            "00000000-0000-4000-8000-000000000008",
+        )
+        self.assertEqual(dados["caderno"]["nome_caderno"], "Direito Administrativo")
+
+        mock_supabase.rpc.assert_called_once_with('criar_caderno_com_questoes', {
+            'p_nome': "Direito Administrativo",
+            'p_id_pasta': None,
+            'p_id_usuario': 12345,
+            'p_ids_questao': [10, 11, 12],
+        })
+        self.assertEqual(mock_selecionar.call_args.kwargs["limite"], 3)
+        self.assertEqual(mock_selecionar.call_args.kwargs["ordem"], "aleatoria")
+
+    @patch('rotas.caderno.selecionar_ids_questoes')
+    @patch('rotas.caderno.contar_questoes', return_value=0)
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_gerar_caderno_sem_resultados_nao_cria_nada(
+        self, mock_get_user, mock_supabase, mock_contar, mock_selecionar
+    ):
+        """Zero resultados: 400 amigável e nenhuma RPC/INSERT."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        response = self.client.post('/api/cadernos/gerar', json={
+            "nome": "Caderno Vazio",
+            "filtros": {"id_materia": ["999999"]},
+        })
+
+        self.assertEqual(response.status_code, 400)
+        dados = response.get_json()
+        self.assertFalse(dados["success"])
+        self.assertIn("Nenhuma questão", dados["error"])
+        mock_selecionar.assert_not_called()
+        mock_supabase.rpc.assert_not_called()
+
+    @patch('rotas.caderno.selecionar_ids_questoes')
+    @patch('rotas.caderno.contar_questoes', return_value=10)
+    @patch('rotas.caderno.safe_execute')
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_gerar_caderno_com_pasta_de_outro_aluno_retorna_404(
+        self, mock_get_user, mock_supabase, mock_safe_execute, mock_contar, mock_selecionar
+    ):
+        """Pasta inexistente/estrangeira é rejeitada antes de contar questões."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mock_safe_execute.return_value.data = []
+
+        response = self.client.post('/api/cadernos/gerar', json={
+            "nome": "Caderno Alheio",
+            "id_pasta": "00000000-0000-4000-8000-000000000009",
+            "filtros": {},
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json()["error"], "Pasta não encontrada.")
+        mock_contar.assert_not_called()
+        mock_selecionar.assert_not_called()
+        mock_supabase.rpc.assert_not_called()
+
+    @patch('rotas.caderno.safe_execute')
+    @patch('rotas.caderno.selecionar_ids_questoes', return_value=[10, 11, 12])
+    @patch('rotas.caderno.contar_questoes', return_value=3)
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_gerar_caderno_sem_migration_retorna_503(
+        self, mock_get_user, mock_supabase, mock_contar, mock_selecionar, mock_safe_execute
+    ):
+        """RPC ausente (migration pendente) vira 503 com instrução clara."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mock_safe_execute.side_effect = Exception(
+            "Could not find the function public.criar_caderno_com_questoes"
+        )
+
+        response = self.client.post('/api/cadernos/gerar', json={
+            "nome": "Caderno Pendente",
+            "filtros": {"id_materia": ["15"]},
+        })
+
+        self.assertEqual(response.status_code, 503)
+        dados = response.get_json()
+        self.assertFalse(dados["success"])
+        self.assertIn("caderno_filtros_ordem.sql", dados["error"])
+
+    @patch('rotas.caderno.contar_questoes')
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_gerar_caderno_quantidade_acima_do_limite_retorna_400(
+        self, mock_get_user, mock_supabase, mock_contar
+    ):
+        """Quantidade fora de 1..500 é barrada antes de qualquer consulta."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        response = self.client.post('/api/cadernos/gerar', json={
+            "nome": "Caderno Grande",
+            "quantidade": 501,
+            "filtros": {},
+        })
+
+        self.assertEqual(response.status_code, 400)
+        dados = response.get_json()
+        self.assertFalse(dados["success"])
+        self.assertIn("500", dados["error"])
+        mock_contar.assert_not_called()
+        mock_supabase.table.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()

@@ -107,11 +107,10 @@ class TestContaBlueprint(unittest.TestCase):
         """Garante a delecao em lote dos dados de estudo com a frase correta (sem senha)."""
         mock_get_user.return_value = self._mock_aluno()
 
-        # 1 update de meta + 12 deletes (novos: progresso de editais e reports
-        # de comentários — ambos com dono)
+        # 1 update de meta + 13 deletes (adicionado pastas)
         mock_res = MagicMock()
         mock_res.data = [{'id': 12345}]
-        mock_safe_execute.side_effect = [mock_res] * 13
+        mock_safe_execute.side_effect = [mock_res] * 14
 
         response = self.client.post('/aluno/conta/resetar-dados', data={
             'texto_confirmacao_reset': 'RESETAR MEUS DADOS'

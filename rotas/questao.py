@@ -9,6 +9,11 @@ from postgrest import CountMethod, ReturnMethod
 from banco_dados_aluno import supabase
 from escrita_global import ErroEscritaGlobal, escrever_global
 from extensoes import limiter
+from filtros_questoes import (
+    aplicar_filtros_questoes,
+    carregar_catalogos_filtros,
+    normalizar_filtros,
+)
 from utils import (
     safe_execute,
     aluno_required,
@@ -152,33 +157,20 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
         )
         filtros_salvos = res_filtros.data or []
 
-    materias = safe_execute(supabase.table("materias").select("*")).data or []
-    bancas = safe_execute(supabase.table("bancas").select("*")).data or []
-    orgaos = safe_execute(supabase.table("orgaos").select("*")).data or []
-    escolaridades = safe_execute(supabase.table("niveis_escolaridade").select("*")).data or []
-    
-    cargos = safe_execute(supabase.table("cargos").select("*")).data or []
-    for o in orgaos:
-        o['cargos'] = [c for c in cargos if c.get('id_orgao') == o['id_orgao']]
-    
-    anos_disponiveis = [str(a) for a in range(2026, 1999, -1)]
-    
+    catalogos = carregar_catalogos_filtros(cliente=supabase, executar=safe_execute)
+    materias = catalogos['materias']
+    bancas = catalogos['bancas']
+    orgaos = catalogos['orgaos']
+    escolaridades = catalogos['escolaridades']
+    anos_disponiveis = catalogos['anos']
+
     pagina_atual = int(request.args.get('page', 1))
     itens_por_pagina = 10
     inicio = (pagina_atual - 1) * itens_por_pagina
     fim = inicio + itens_por_pagina - 1
 
-    f_id_questao = request.args.get('id_questao')
-    f_status = request.args.get('status', 'todas')
-    f_materias = request.args.getlist('id_materia')
-    f_topicos = request.args.getlist('id_topico')
-    f_subtopicos = request.args.getlist('id_subtopico')
-    f_bancas = request.args.getlist('id_banca')
-    f_orgaos = request.args.getlist('id_orgao')
-    f_anos = request.args.getlist('ano')
-    f_nivel = request.args.get('id_nivel')
-    f_cargos = request.args.getlist('id_cargo')
-    f_tipos = request.args.getlist('tipo_questao')
+    filtros = normalizar_filtros(request.args)
+    f_status = filtros['status']
 
     current_materia = None
     current_topico = None
@@ -187,19 +179,23 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
         target_m = next((m for m in materias if slugify(m['nome_materia']) == materia_slug), None)
         if target_m:
             mid = str(target_m['id_materia'])
-            if mid not in f_materias: f_materias.append(mid)
+            if mid not in filtros['id_materia']: filtros['id_materia'].append(mid)
             current_materia = target_m
-            
+
             if topico_slug:
                 topicos_m = safe_execute(supabase.table("topicos").select("*").eq("id_materia", target_m['id_materia'])).data or []
                 target_t = next((t for t in topicos_m if slugify(t['nome_topico']) == topico_slug), None)
                 if target_t:
                     tid = str(target_t['id_topico'])
-                    if tid not in f_topicos: f_topicos.append(tid)
+                    if tid not in filtros['id_topico']: filtros['id_topico'].append(tid)
                     current_topico = target_t
 
-    if request.path == url_for('questao.resolver_questoes') and len(f_materias) == 1 and not (f_topicos or f_subtopicos or f_bancas or f_orgaos or f_anos or f_nivel or f_cargos or f_tipos):
-        target_m = next((m for m in materias if str(m['id_materia']) == f_materias[0]), None)
+    if request.path == url_for('questao.resolver_questoes') and len(filtros['id_materia']) == 1 and not (
+        filtros['id_topico'] or filtros['id_subtopico'] or filtros['id_banca']
+        or filtros['id_orgao'] or filtros['ano'] or filtros['id_nivel']
+        or filtros['id_cargo'] or filtros['tipo_questao']
+    ):
+        target_m = next((m for m in materias if str(m['id_materia']) == filtros['id_materia'][0]), None)
         if target_m:
             return redirect(url_for('questao.resolver_questoes', materia_slug=slugify(target_m['nome_materia'])), code=301)
 
@@ -218,29 +214,13 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
     ids_erros = [item['id_questao'] for item in historico_data if item.get('is_correct') is False]
 
     query = supabase.table("view_questoes_completa").select("*", count=CountMethod.exact).eq("status", "publicada")
-
-    if f_status == 'nao_respondidas' and ids_respondidos:
-        query = query.not_.in_('id_questao', ids_respondidos)
-    elif f_status == 'respondidas':
-        if ids_respondidos: query = query.in_('id_questao', ids_respondidos)
-        else: query = query.eq('id_questao', 0)
-    elif f_status == 'acertos':
-        if ids_acertos: query = query.in_('id_questao', ids_acertos)
-        else: query = query.eq('id_questao', 0)
-    elif f_status == 'erros':
-        if ids_erros: query = query.in_('id_questao', ids_erros)
-        else: query = query.eq('id_questao', 0)
-
-    if f_id_questao and f_id_questao.isdigit(): query = query.eq('id_questao', int(f_id_questao))
-    if f_materias: query = query.in_('id_materia', f_materias)
-    if f_topicos: query = query.in_('id_topico', f_topicos)
-    if f_subtopicos: query = query.in_('id_subtopico', f_subtopicos)
-    if f_bancas: query = query.in_('id_banca', f_bancas)
-    if f_orgaos: query = query.in_('id_orgao', f_orgaos)
-    if f_anos: query = query.in_('ano', f_anos)
-    if f_nivel: query = query.eq('id_nivel', f_nivel)
-    if f_cargos: query = query.in_('id_cargo', f_cargos)
-    if f_tipos: query = query.in_('tipo_questao', f_tipos)
+    query = aplicar_filtros_questoes(
+        query,
+        filtros,
+        historico=(ids_respondidos, ids_acertos, ids_erros),
+        cliente=supabase,
+        executar=safe_execute,
+    )
 
     res = safe_execute(query.order('ordem_aleatoria').range(inicio, fim))
     questoes = res.data or []

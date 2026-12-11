@@ -141,13 +141,17 @@ Valida a segurança das rotas de usuários autenticados, a criação de cards/ca
 ### 10. Coleções de Questões (`test_caderno.py`)
 Valida a criação de cadernos e a gestão individual de pastas de questões.
 - **Fluxos testados:**
-  - `/aluno/meus_cadernos` (painel geral com listagem de coleções).
-  - `/aluno/caderno/<id>` (detalhamento integrado com histórico de acertos e erros).
+  - `/aluno/meus_cadernos` (painel geral com listagem de coleções e modal de geração por filtros).
+  - `/aluno/caderno/<id>` (detalhamento integrado com histórico de acertos e erros, respeitando `caderno_questoes.ordem`).
   - `/api/cadernos/novo` (inserção e criação bem-sucedida de caderno).
+  - `/api/cadernos/contar` (normalização dos filtros, limite de 500 e uso do histórico quando o status não é "todas").
+  - `/api/cadernos/gerar` (RPC transacional, ordem padrão/aleatória, 0 resultados sem criar nada, pasta de outro aluno, quantidade fora de 1..500 e 503 quando a migration não foi aplicada).
   - `/api/cadernos/salvar` (inserção e captura de erro de chave estrangeira duplicada do Supabase).
   - Exclusão completa de cadernos e desvinculação individual de questões.
 - **Mocks importantes:**
   - Injeção de estado `id_usuario` na sessão do Flask client.
+  - `contar_questoes`, `selecionar_ids_questoes` e `carregar_historico_respostas` são substituídos para isolar a rota da consulta real.
+  - A migration `docs/migrations/caderno_filtros_ordem.sql` não é aplicada nos testes; o caminho 503 é coberto explicitamente.
 
 ### 11. Resumos Teóricos (`test_resumos.py`)
 Valida o agrupamento de resumos teóricos por matérias e a exclusão de resumos e cadernos.

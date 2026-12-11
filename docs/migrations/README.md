@@ -28,6 +28,101 @@ segurança (`get_advisors` tipo `security`) e o teste correspondente.
 > `eh_dono_do_aluno(...)`). Scripts de teste antigos que leem o token de
 > `eh_app_aluno()` precisam de ajuste antes de reexecutar.
 
+## Caderno por filtros — ordem, tipo e RPC transacional (aplicada em 2026-12-10)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `caderno_filtros_ordem.sql` | **Aplicada em 2026-12-10 (versão `20261210140149`).** Alinha `caderno_questoes.id_questao` para `bigint`, adiciona `caderno_questoes.ordem`, backfill, trigger de ordem automática, índice único `(id_caderno, ordem) INCLUDE (id_questao)` e a RPC `public.criar_caderno_com_questoes(text, uuid, integer, bigint[])`. |
+| `tests/test_caderno.py` | Testes Python da contagem, geração, ordem, 0 resultados, pasta estrangeira, validação de quantidade e 503 sem migration. |
+
+### O que a migration garante
+
+- **Tipo alinhado:** `caderno_questoes.id_questao` passa de `integer` para
+  `bigint`, igual a `questoes.id_questao`. Isso elimina o cast de atribuição no
+  INSERT em lote e evita que IDs grandes quebrem a geração ou o fluxo de
+  salvar questão avulsa.
+- **Ordem de exibição:** `caderno_questoes.ordem` é `NOT NULL`, positiva e
+  protegida por um índice único `(id_caderno, ordem) INCLUDE (id_questao)`.
+  O backfill usa `row_number()` por caderno (ID da questão como desempate) e
+  posiciona as linhas nulas depois do maior `ordem` existente — reaplicar não
+  reordena nem cria posições duplicadas. O `INCLUDE` permite index-only scan
+  na leitura ordenada (`id_questao, ordem`).
+- **Fluxo antigo preservado:** o trigger `trg_atribuir_ordem_caderno_questao`
+  preenche `ordem` com `max(ordem)+1` quando `/api/cadernos/salvar` insere sem
+  a coluna. A linha do caderno é travada (`FOR UPDATE`) para serializar
+  INSERTs concorrentes.
+- **Geração atômica:** a RPC `criar_caderno_com_questoes` roda
+  `SECURITY INVOKER` (RLS do JWT continua valendo), confere o dono via
+  `public.eh_dono_do_aluno`, valida pasta/nome/limite de 500, descarta questões
+  não publicadas, deduplica preservando a ordem e insere caderno + vínculos em
+  uma única transação. Qualquer erro desfaz tudo — não sobra caderno vazio nem
+  parcial.
+- **Limite de pasta mantido:** o trigger existente
+  `trg_limite_cadernos_pasta` continua valendo (25 cadernos por pasta) e o app
+  converte `P0001` em mensagem amigável.
+- **Permissões:** `EXECUTE` da RPC revogado de `public`/`anon` e concedido
+  apenas a `authenticated`. A função de trigger em `private` também tem
+  `EXECUTE` revogado de `public`, `anon`, `authenticated` e `service_role`
+  (trigger não depende do privilégio do chamador).
+
+### Como aplicar (histórico)
+
+1. Aplicada em 2026-12-10 via MCP `apply_migration`, com o nome
+   `caderno_filtros_ordem` (versão `20261210140149`).
+2. Não há script SQL de teste próprio; a validação é feita pelos testes Python
+   (`tests.test_caderno` e `tests.test_aluno_questoes`) e pelo fluxo manual:
+   Meus Cadernos → Novo Caderno → filtrar → conferir contagem → gerar.
+3. A rota **503** e o fallback de `visualizar_caderno` continuam no código como
+   proteção para ambientes onde a migration ainda não foi aplicada (a coluna
+   ausente gera `42703`). No projeto de produção, a geração já está ativa.
+
+> [!NOTE]
+> Na aplicação, `caderno_questoes` tinha **0 linhas**, então o `ALTER TYPE`, o
+> backfill e a constraint única foram instantâneos. Em uma base grande, agende
+> a janela de manutenção: `ALTER TABLE ... TYPE` e a criação da constraint
+> pedem lock exclusivo da tabela.
+
+### Validação feita
+
+- Antes da aplicação, o arquivo foi executado **duas vezes** em uma transação
+  com `ROLLBACK`, validando sintaxe, dependências, backfill, constraints,
+  funções e idempotência.
+- Depois da aplicação, a estrutura foi conferida no banco: `id_questao` é
+  `bigint`, `ordem` é `NOT NULL`, a unique `(id_caderno, ordem) INCLUDE
+  (id_questao)` e o check `ordem > 0` existem, e RPC/trigger/função estão
+  criados.
+- A RPC foi testada de ponta a ponta com JWT simulado (`authenticated`) dentro
+  de uma transação com `ROLLBACK`: geração padrão, preservação da ordem
+  recebida, deduplicação, lista vazia (`22023`), pasta inexistente (`P0002`),
+  nome vazio (`22023`), dono divergente (`42501`) e o trigger do fluxo
+  `/api/cadernos/salvar`. Os 8 cenários passaram e nada persistiu.
+- Advisors após a aplicação: nenhum achado novo de segurança ligado a esta
+  migration. O advisor de performance segue apontando FKs compostas sem índice
+  dedicado (`caderno_questoes_caderno_dono_fkey`, `cadernos_id_pasta_fkey`) —
+  achados pré-existentes, sem impacto com a tabela vazia; avaliar índice
+  composto se o volume crescer.
+
+### Rollback manual
+
+```sql
+drop function if exists public.criar_caderno_com_questoes(text, uuid, integer, bigint[]);
+drop trigger if exists trg_atribuir_ordem_caderno_questao on public.caderno_questoes;
+drop function if exists private.atribuir_ordem_caderno_questao();
+alter table public.caderno_questoes drop constraint if exists caderno_questoes_ordem_unica;
+alter table public.caderno_questoes drop constraint if exists caderno_questoes_ordem_positiva;
+alter table public.caderno_questoes drop column if exists ordem;
+-- Só reverta o tipo se todos os IDs de questão couberem em integer:
+-- alter table public.caderno_questoes alter column id_questao type integer;
+```
+
+> [!WARNING]
+> O rollback acima apaga a ordem gravada. Use apenas em ambiente de teste ou
+> com backup; em produção, o normal é manter a migration aplicada. Reverter
+> `id_questao` para `integer` pode falhar se existir vínculo com ID maior que
+> 2.147.483.647.
+
 ## F-01 — RLS owner-only + conteúdo público
 
 Arquivos:
