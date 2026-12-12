@@ -8,11 +8,17 @@ from postgrest import CountMethod, ReturnMethod
 
 from banco_dados_aluno import supabase
 from escrita_global import ErroEscritaGlobal, escrever_global
+from estatisticas_caderno import normalizar_tempo_resposta_ms
 from extensoes import limiter
 from filtros_questoes import (
     aplicar_filtros_questoes,
     carregar_catalogos_filtros,
     normalizar_filtros,
+)
+from progresso_caderno import (
+    atualizar_progresso_apos_resposta,
+    normalizar_id_caderno,
+    questao_pertence_ao_caderno,
 )
 from utils import (
     safe_execute,
@@ -91,9 +97,10 @@ def _id_historico_positivo(valor):
 @limiter.limit("60 per minute")
 @aluno_required
 def responder_questao():
-    dados = request.get_json()
+    dados = request.get_json() or {}
     questao_id = dados.get('questao_id')
     letra_escolhida = dados.get('alternativa')
+    id_caderno = normalizar_id_caderno(dados.get('id_caderno'))
     user_id = str(current_user.id)
 
     query_alt = supabase.table("alternativas_questao")\
@@ -116,18 +123,108 @@ def responder_questao():
     res_q = safe_execute(query_q)
     comentario = res_q.data.get('comentario_gabarito') if res_q.data else "Sem comentário disponível."
 
+    # Só marca a tentativa como pertencente ao caderno quando o vínculo existe
+    # e pertence ao aluno autenticado. Um UUID arbitrário no payload não pode
+    # contaminar o histórico (e as estatísticas) de outro aluno.
+    id_caderno_validado = None
+    if id_caderno:
+        if questao_pertence_ao_caderno(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno,
+            id_usuario=current_user.id,
+            id_questao=questao_id,
+        ):
+            id_caderno_validado = id_caderno
+        else:
+            print(
+                f"⚠️ Questão {questao_id} não pertence ao caderno {id_caderno} "
+                "do aluno; a resposta será gravada como histórico global."
+            )
+
+    # O tempo só é válido quando a resposta partiu de um caderno validado
+    # (única tela com cronômetro por questão) e quando o frontend enviou uma
+    # medição plausível. Tempo inválido nunca derruba a resposta.
+    tempo_resposta_ms = None
+    if id_caderno_validado:
+        tempo_resposta_ms = normalizar_tempo_resposta_ms(
+            dados.get('tempo_resposta_ms')
+        )
+
+    dados_historico = {
+        "id_usuario": user_id,
+        "id_questao": questao_id,
+        "is_correct": foi_correta,
+        "id_alternativa_marcada": alt_marcada,
+    }
+    if id_caderno_validado:
+        dados_historico["id_caderno"] = id_caderno_validado
+    if tempo_resposta_ms is not None:
+        dados_historico["tempo_resposta_ms"] = tempo_resposta_ms
+
+    def _inserir_historico(payload):
+        return safe_execute(
+            supabase.table("historico_respostas").insert(payload)
+        )
+
+    def _coluna_ausente_para_remover(erro):
+        """Identifica uma coluna nova que pode ser removida num retry.
+
+        Ambientes sem as migrations de ``id_caderno``/``tempo_resposta_ms``
+        ainda devem registrar a resposta. Erros do PostgREST normalmente citam
+        a coluna; quando só trazem o código genérico, removemos primeiro o
+        vínculo com o caderno e depois o tempo.
+        """
+        texto = str(erro).lower()
+        for campo in ("tempo_resposta_ms", "id_caderno"):
+            if campo in dados_historico and campo in texto:
+                return campo
+        if "42703" in texto or "pgrst204" in texto:
+            for campo in ("id_caderno", "tempo_resposta_ms"):
+                if campo in dados_historico:
+                    return campo
+        return None
+
     try:
-        query_hist = supabase.table("historico_respostas").insert({
-            "id_usuario": user_id,
-            "id_questao": questao_id,
-            "is_correct": foi_correta,
-            "id_alternativa_marcada": alt_marcada
-        })
-        safe_execute(query_hist)
+        historico_gravado = False
+        while True:
+            try:
+                _inserir_historico(dados_historico)
+                historico_gravado = True
+                break
+            except Exception as e:
+                campo = _coluna_ausente_para_remover(e)
+                if not campo:
+                    raise
+                dados_historico.pop(campo, None)
+                if campo == "tempo_resposta_ms":
+                    print(
+                        "⚠️ Coluna tempo_resposta_ms ausente; gravando a "
+                        "resposta sem o tempo. Aplique "
+                        "docs/migrations/historico_respostas_tempo_resposta.sql."
+                    )
+                else:
+                    print(
+                        "⚠️ Coluna id_caderno ausente; gravando a resposta sem "
+                        "vínculo com o caderno. Aplique "
+                        "docs/migrations/historico_respostas_id_caderno.sql."
+                    )
     except Exception as e:
         print(f"❌ ERRO CRÍTICO NO PROCESSAMENTO: {e}")
         if current_app.config.get('TESTING'):
             raise e
+
+    # Só atualiza a retomada quando o vínculo com o caderno foi efetivamente
+    # gravado; falhas aqui são silenciosas e não podem invalidar a resposta.
+    id_caderno_gravado = dados_historico.get("id_caderno")
+    if historico_gravado and id_caderno_gravado:
+        atualizar_progresso_apos_resposta(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno_gravado,
+            id_usuario=current_user.id,
+            questao_respondida=questao_id,
+        )
 
     return jsonify({
         "sucesso": True,
@@ -204,6 +301,7 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
         query_hist = supabase.table("historico_respostas") \
             .select("id_questao, is_correct") \
             .eq("id_usuario", current_user.id) \
+            .is_("id_caderno", "null") \
             .limit(50000)
         
         res_historico = safe_execute(query_hist)
@@ -312,7 +410,7 @@ def visualizar_questao_seo(materia_slug, topico_slug, id_questao):
     ids_erros = []
 
     if current_user.is_authenticated:
-        res_hist = safe_execute(supabase.table("historico_respostas").select("id_questao, is_correct").eq("id_usuario", current_user.id).eq("id_questao", id_questao))
+        res_hist = safe_execute(supabase.table("historico_respostas").select("id_questao, is_correct").eq("id_usuario", current_user.id).eq("id_questao", id_questao).is_("id_caderno", "null"))
         if res_hist.data:
             if any(h['is_correct'] for h in res_hist.data):
                 ids_acertos.append(id_questao)

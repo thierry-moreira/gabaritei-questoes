@@ -2,7 +2,7 @@ import os
 import sys
 import unittest
 from datetime import datetime, timedelta
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, call
 from flask import render_template_string
 from flask_limiter.util import get_qualified_name
 from postgrest import ReturnMethod
@@ -212,6 +212,361 @@ class TestAlunoQuestaoFlask(unittest.TestCase):
         self.assertTrue(dados.get('correta'))
         self.assertEqual(dados.get('letra_correta'), 'A')
         self.assertEqual(dados.get('comentario'), 'Excelente comentário explicativo.')
+
+    @patch('rotas.questao.questao_pertence_ao_caderno', return_value=True)
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.atualizar_progresso_apos_resposta')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_questao_em_caderno_atualiza_progresso(
+        self, mock_supabase, mock_safe_execute, mock_progresso,
+        mock_questao_current_user, mock_utils_current_user, mock_validar,
+    ):
+        """A resposta enviada pela página do caderno recalcula a retomada."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+            {'id_alternativa': 102, 'letra': 'B', 'is_correct': False},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_res_insert = MagicMock()
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            mock_res_insert,
+        ]
+
+        id_caderno = '00000000-0000-4000-8000-000000000012'
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'id_caderno': id_caderno,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        mock_validar.assert_called_once_with(
+            cliente=mock_supabase,
+            executar=mock_safe_execute,
+            id_caderno=id_caderno,
+            id_usuario='99988',
+            id_questao=50,
+        )
+        mock_progresso.assert_called_once_with(
+            cliente=mock_supabase,
+            executar=mock_safe_execute,
+            id_caderno=id_caderno,
+            id_usuario='99988',
+            questao_respondida=50,
+        )
+
+    @patch('rotas.questao.questao_pertence_ao_caderno', return_value=True)
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.atualizar_progresso_apos_resposta')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_em_caderno_grava_tempo_valido(
+        self, mock_supabase, mock_safe_execute, mock_progresso,
+        mock_questao_current_user, mock_utils_current_user, mock_validar,
+    ):
+        """A resposta do caderno leva id_caderno e tempo_resposta_ms ao histórico."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+            {'id_alternativa': 102, 'letra': 'B', 'is_correct': False},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            MagicMock(),
+        ]
+
+        id_caderno = '00000000-0000-4000-8000-000000000012'
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'id_caderno': id_caderno,
+            'tempo_resposta_ms': 12345,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        mock_supabase.table.return_value.insert.assert_called_once_with({
+            'id_usuario': '99988',
+            'id_questao': 50,
+            'is_correct': True,
+            'id_alternativa_marcada': 101,
+            'id_caderno': id_caderno,
+            'tempo_resposta_ms': 12345,
+        })
+        mock_progresso.assert_called_once()
+
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_fora_do_caderno_ignora_tempo(
+        self, mock_supabase, mock_safe_execute,
+        mock_questao_current_user, mock_utils_current_user,
+    ):
+        """A página geral de questões não mede tempo; o campo é descartado."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            MagicMock(),
+        ]
+
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'tempo_resposta_ms': 12345,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        mock_supabase.table.return_value.insert.assert_called_once_with({
+            'id_usuario': '99988',
+            'id_questao': 50,
+            'is_correct': True,
+            'id_alternativa_marcada': 101,
+        })
+
+    @patch('rotas.questao.questao_pertence_ao_caderno', return_value=True)
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.atualizar_progresso_apos_resposta')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_em_caderno_descarta_tempo_invalido(
+        self, mock_supabase, mock_safe_execute, mock_progresso,
+        mock_questao_current_user, mock_utils_current_user, mock_validar,
+    ):
+        """Tempo zero/absurdo não impede a resposta nem cria coluna inválida."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            MagicMock(),
+        ]
+
+        id_caderno = '00000000-0000-4000-8000-000000000012'
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'id_caderno': id_caderno,
+            'tempo_resposta_ms': 86400001,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        payload = mock_supabase.table.return_value.insert.call_args.args[0]
+        self.assertEqual(payload['id_caderno'], id_caderno)
+        self.assertNotIn('tempo_resposta_ms', payload)
+
+    @patch('rotas.questao.questao_pertence_ao_caderno', return_value=True)
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.atualizar_progresso_apos_resposta')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_em_caderno_tolera_coluna_de_tempo_ausente(
+        self, mock_supabase, mock_safe_execute, mock_progresso,
+        mock_questao_current_user, mock_utils_current_user, mock_validar,
+    ):
+        """Migration pendente: retenta o INSERT sem tempo e mantém a resposta."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            Exception(
+                "Could not find the 'tempo_resposta_ms' column of "
+                "'historico_respostas' in the schema cache (PGRST204)"
+            ),
+            MagicMock(),
+        ]
+
+        id_caderno = '00000000-0000-4000-8000-000000000012'
+        # Copia o payload no momento do INSERT: o retry remove a chave do
+        # mesmo dicionário, e o mock guardaria apenas a referência final.
+        payloads = []
+
+        def registrar_payload(payload):
+            payloads.append(dict(payload))
+            return MagicMock()
+
+        mock_supabase.table.return_value.insert.side_effect = registrar_payload
+
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'id_caderno': id_caderno,
+            'tempo_resposta_ms': 12345,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json().get('sucesso'))
+        self.assertEqual(
+            payloads,
+            [
+                {
+                    'id_usuario': '99988',
+                    'id_questao': 50,
+                    'is_correct': True,
+                    'id_alternativa_marcada': 101,
+                    'id_caderno': id_caderno,
+                    'tempo_resposta_ms': 12345,
+                },
+                {
+                    'id_usuario': '99988',
+                    'id_questao': 50,
+                    'is_correct': True,
+                    'id_alternativa_marcada': 101,
+                    'id_caderno': id_caderno,
+                },
+            ],
+        )
+        mock_progresso.assert_called_once()
+
+    @patch('rotas.questao.questao_pertence_ao_caderno', return_value=False)
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.atualizar_progresso_apos_resposta')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_com_caderno_alheio_grava_historico_global(
+        self, mock_supabase, mock_safe_execute, mock_progresso,
+        mock_questao_current_user, mock_utils_current_user, mock_validar,
+    ):
+        """UUID de caderno alheio não é aceito no histórico nem no progresso."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            MagicMock(),
+        ]
+
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'id_caderno': '00000000-0000-4000-8000-000000000099',
+            'tempo_resposta_ms': 12345,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        mock_supabase.table.return_value.insert.assert_called_once_with({
+            'id_usuario': '99988',
+            'id_questao': 50,
+            'is_correct': True,
+            'id_alternativa_marcada': 101,
+        })
+        mock_progresso.assert_not_called()
+
+    @patch('rotas.questao.questao_pertence_ao_caderno', return_value=True)
+    @patch('utils.current_user')
+    @patch('rotas.questao.current_user')
+    @patch('rotas.questao.atualizar_progresso_apos_resposta')
+    @patch('rotas.questao.safe_execute')
+    @patch('rotas.questao.supabase')
+    def test_responder_em_caderno_tolera_coluna_id_caderno_ausente(
+        self, mock_supabase, mock_safe_execute, mock_progresso,
+        mock_questao_current_user, mock_utils_current_user, mock_validar,
+    ):
+        """Migration pendente: retenta sem id_caderno e não avança a retomada."""
+        for mock_user in [mock_questao_current_user, mock_utils_current_user]:
+            mock_user.is_authenticated = True
+            mock_user.role = 'aluno'
+            mock_user.id = '99988'
+
+        mock_res_alt = MagicMock()
+        mock_res_alt.data = [
+            {'id_alternativa': 101, 'letra': 'A', 'is_correct': True},
+        ]
+        mock_res_coment = MagicMock()
+        mock_res_coment.data = {'comentario_gabarito': 'Comentário.'}
+        mock_safe_execute.side_effect = [
+            mock_res_alt,
+            mock_res_coment,
+            Exception(
+                "Could not find the 'id_caderno' column of "
+                "'historico_respostas' in the schema cache (PGRST204)"
+            ),
+            MagicMock(),
+        ]
+
+        payloads = []
+
+        def registrar_payload(payload):
+            payloads.append(dict(payload))
+            return MagicMock()
+
+        mock_supabase.table.return_value.insert.side_effect = registrar_payload
+
+        response = self.client.post('/aluno/responder', json={
+            'questao_id': 50,
+            'alternativa': 'A',
+            'id_caderno': '00000000-0000-4000-8000-000000000012',
+            'tempo_resposta_ms': 12345,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json().get('sucesso'))
+        self.assertEqual(len(payloads), 2)
+        self.assertIn('id_caderno', payloads[0])
+        self.assertNotIn('id_caderno', payloads[1])
+        self.assertEqual(payloads[1].get('tempo_resposta_ms'), 12345)
+        mock_progresso.assert_not_called()
 
     # -------------------------------------------------------------------------
     # F-08 — /api/responder calcula is_correct no servidor

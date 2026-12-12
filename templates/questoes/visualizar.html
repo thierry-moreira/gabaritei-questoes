@@ -4,24 +4,63 @@
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_questoes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/caderno_timer.css') }}">
 
 <div class="row justify-content-center">
     <div class="col-lg-10">
-        <div class="d-flex align-items-center mb-4 mt-3">
-            <a href="/aluno/meus_cadernos" class="btn btn-outline-secondary me-3">
-                <i class="bi bi-arrow-left"></i>
+        <div class="caderno-topbar mb-4 mt-3">
+            <a href="/aluno/meus_cadernos" class="btn caderno-back" aria-label="Voltar para Meus Cadernos"
+                title="Voltar para Meus Cadernos">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
             </a>
-            <div>
-                <h2 class="fw-bold mb-0 text-white">{{ nome_caderno }}</h2>
-                <span class="badge bg-primary">{{ questoes|length }} Questões nesta página</span>
+            <div class="caderno-topbar-info">
+                <h2 class="caderno-topbar-title fw-bold mb-1">{{ nome_caderno }}</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="caderno-count-badge">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                        {{ total_respondidas }} de {{ total_questoes }} respondidas
+                    </span>
+                    <span class="caderno-count-badge">
+                        <i class="bi bi-layers" aria-hidden="true"></i>
+                        Página {{ pagina_atual }} de {{ total_paginas }}
+                    </span>
+                </div>
+            </div>
+            <a href="{{ url_for('caderno.estatisticas_caderno', id_caderno=id_caderno) }}"
+                class="caderno-stats-link" aria-label="Ver estatísticas do caderno"
+                title="Ver estatísticas do caderno">
+                <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                <span class="d-none d-sm-inline">Estatísticas</span>
+            </a>
+            <div class="caderno-timer" id="cadernoTimer" data-caderno-id="{{ id_caderno }}">
+                <div class="caderno-timer-info">
+                    <span class="caderno-timer-caption">
+                        <i class="bi bi-stopwatch" aria-hidden="true"></i> Tempo no caderno
+                    </span>
+                    <span class="caderno-timer-display" id="cadernoTimerDisplay" role="timer"
+                        aria-live="off">00:00:00</span>
+                </div>
+                <button type="button" class="caderno-timer-toggle" id="cadernoTimerToggle"
+                    aria-label="Pausar cronômetro" aria-pressed="false" title="Pausar cronômetro">
+                    <i class="bi bi-pause-fill" aria-hidden="true"></i>
+                </button>
             </div>
         </div>
+
+        {% if total_questoes == 0 %}
+        <div class="alert alert-info border-0 shadow-sm rounded-4" role="status">
+            <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+            Este caderno ainda não tem questões.
+        </div>
+        {% endif %}
 
         {% for q in questoes %}
             {{ cq.render_questao(q, ids_acertos, ids_erros, context='caderno', id_caderno=id_caderno) }}
         {% endfor %}
 
+        {% if total_questoes > 0 %}
         {{ p.render_pagination(pagina_atual, tem_anterior, tem_proxima, 'caderno.visualizar_caderno', {'id_caderno': id_caderno}) }}
+        {% endif %}
 
     </div>
 </div>
@@ -31,6 +70,8 @@
 {% block scripts %}
 {# Lógica comum (Componentizada) #}
 <script src="{{ url_for('static', filename='js/questoes_common.js') }}"></script>
+{# Cronômetro da sessão de estudo do caderno #}
+<script src="{{ url_for('static', filename='js/caderno_timer.js') }}"></script>
 
 <script>
 // Lógica específica desta página (Remoção do caderno)

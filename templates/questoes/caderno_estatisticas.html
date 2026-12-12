@@ -1,0 +1,365 @@
+{% extends "base_aluno.html" %}
+
+{% block title %}Estatísticas · {{ nome_caderno }} | Gabaritei{% endblock %}
+
+{% macro barra_linha(rotulo, valor, label, variante='acerto-respondidas') %}
+{% set largura = valor if valor is not none else 0 %}
+{% set faixa = '' if variante == 'relevancia' else ('is-empty' if valor is none else ('is-low' if valor < 60 else ('is-mid' if valor < 80 else 'is-high'))) %}
+<div class="stats-bar-line">
+    <span class="stats-bar-label">{{ rotulo }}</span>
+    <div class="stats-bar-track">
+        <span class="stats-bar-fill stats-bar-fill--{{ variante }} {{ faixa }}"
+            style="--bar-width: {{ largura }}%;"></span>
+    </div>
+    <strong class="stats-bar-value">{{ label }}</strong>
+</div>
+{% endmacro %}
+
+{% macro grupo_row(g, contexto=None) %}
+<article class="stats-group">
+    <div class="stats-group-top">
+        <div class="stats-group-title">
+            <strong>{{ g.nome }}</strong>
+            {% if contexto %}<span class="stats-group-context">{{ contexto }}</span>{% endif %}
+        </div>
+        <span class="stats-relevance-pill">{{ g.relevancia_label }} do caderno</span>
+    </div>
+
+    <div class="stats-group-metrics">
+        <span><strong>{{ g.total }}</strong> questões</span>
+        <span><strong>{{ g.respondidas }}</strong> respondidas</span>
+        <span><strong>{{ g.acertos }}</strong> acertos</span>
+        <span class="stats-group-time">
+            <i class="bi bi-stopwatch" aria-hidden="true"></i>
+            {{ g.tempo_medio_label }}
+        </span>
+    </div>
+
+    <div class="stats-group-bars">
+        {{ barra_linha('Acerto nas respondidas', g.percentual_respondidas, g.percentual_respondidas_label) }}
+        {{ barra_linha('Acerto no total', g.percentual_total, g.percentual_total_label, 'acerto-total') }}
+        {{ barra_linha('Relevância no caderno', g.relevancia, g.relevancia_label, 'relevancia') }}
+    </div>
+</article>
+{% endmacro %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/caderno_estatisticas.css') }}">
+
+<div class="container caderno-stats-page py-4">
+    <header class="stats-topbar">
+        <a href="{{ url_for('caderno.visualizar_caderno', id_caderno=id_caderno) }}"
+            class="stats-back" aria-label="Voltar para o caderno" title="Voltar para o caderno">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        </a>
+        <div class="stats-topbar-info">
+            <p class="stats-eyebrow">Estatísticas do caderno</p>
+            <h1 class="stats-title">{{ nome_caderno }}</h1>
+        </div>
+        <a href="{{ url_for('caderno.visualizar_caderno', id_caderno=id_caderno) }}"
+            class="stats-btn-back">
+            <i class="bi bi-journal-check" aria-hidden="true"></i>
+            <span>Voltar ao caderno</span>
+        </a>
+    </header>
+
+    {% if estatisticas.total_questoes == 0 %}
+    <section class="stats-empty" role="status">
+        <span class="stats-empty-icon"><i class="bi bi-bar-chart-line" aria-hidden="true"></i></span>
+        <h2>Este caderno ainda não tem questões</h2>
+        <p>Gere um caderno por filtros para começar a acompanhar acertos, relevância dos tópicos
+            e tempo de resposta.</p>
+        <a href="{{ url_for('caderno.meus_cadernos') }}" class="stats-btn-primary">
+            <i class="bi bi-journal-plus" aria-hidden="true"></i>
+            Ir para Meus Cadernos
+        </a>
+    </section>
+    {% else %}
+    <section class="stats-metric-grid" aria-label="Resumo do caderno">
+        <article class="stats-metric-card stats-metric-card--total">
+            <span class="stats-metric-icon"><i class="bi bi-layers" aria-hidden="true"></i></span>
+            <span class="stats-metric-label">Total de questões</span>
+            <strong class="stats-metric-value">{{ estatisticas.total_questoes }}</strong>
+            <span class="stats-metric-note">no caderno</span>
+        </article>
+        <article class="stats-metric-card stats-metric-card--done">
+            <span class="stats-metric-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
+            <span class="stats-metric-label">Questões respondidas</span>
+            <strong class="stats-metric-value">{{ estatisticas.respondidas }}</strong>
+            <span class="stats-metric-note">{{ estatisticas.percentual_concluido_label }} do caderno</span>
+        </article>
+        <article class="stats-metric-card stats-metric-card--pending">
+            <span class="stats-metric-icon"><i class="bi bi-circle" aria-hidden="true"></i></span>
+            <span class="stats-metric-label">Questões não respondidas</span>
+            <strong class="stats-metric-value">{{ estatisticas.nao_respondidas }}</strong>
+            <span class="stats-metric-note">ainda em aberto</span>
+        </article>
+        <article class="stats-metric-card stats-metric-card--time">
+            <span class="stats-metric-icon"><i class="bi bi-stopwatch" aria-hidden="true"></i></span>
+            <span class="stats-metric-label">Tempo médio por questão</span>
+            <strong class="stats-metric-value">{{ estatisticas.tempo_medio_label }}</strong>
+            <span class="stats-metric-note">
+                {% if estatisticas.amostras_tempo %}
+                {{ estatisticas.amostras_tempo }} questões com tempo medido
+                {% else %}
+                sem tempo medido ainda
+                {% endif %}
+            </span>
+        </article>
+    </section>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <section class="stats-panel h-100" aria-labelledby="tituloAcerto">
+                <div class="stats-panel-head">
+                    <div>
+                        <h2 class="stats-panel-title" id="tituloAcerto">Aproveitamento</h2>
+                        <p class="stats-panel-subtitle">Escolha a base do percentual de acerto.</p>
+                    </div>
+                    <div class="stats-segmented" role="group" aria-label="Base do percentual de acerto">
+                        <button type="button" class="stats-segment is-active"
+                            data-base-acerto="respondidas" aria-pressed="true">
+                            Nas respondidas
+                        </button>
+                        <button type="button" class="stats-segment"
+                            data-base-acerto="total" aria-pressed="false">
+                            No total do caderno
+                        </button>
+                    </div>
+                </div>
+
+                <div class="stats-accuracy-layout">
+                    <div class="stats-doughnut">
+                        <canvas id="graficoAcerto" role="img"
+                            aria-label="Gráfico do percentual de acerto do caderno"></canvas>
+                        <div class="stats-doughnut-center" aria-hidden="true">
+                            <strong id="acertoValor">{{ estatisticas.percentual_acerto_respondidas_label }}</strong>
+                            <span id="acertoBase">nas respondidas</span>
+                        </div>
+                    </div>
+
+                    <div class="stats-accuracy-detail">
+                        <p class="stats-accuracy-summary" id="acertoResumo">
+                            {{ estatisticas.acertos }} acertos em {{ estatisticas.respondidas }} questões
+                            respondidas.
+                        </p>
+                        <div class="stats-kv">
+                            <div><span>Acertos</span><strong>{{ estatisticas.acertos }}</strong></div>
+                            <div><span>Erros</span><strong>{{ estatisticas.erros }}</strong></div>
+                            <div><span>Respondidas</span><strong>{{ estatisticas.respondidas }}</strong></div>
+                        </div>
+                        <div class="stats-progress-caption">
+                            <span id="acertoBarraLabel">Acerto nas respondidas</span>
+                            <strong id="acertoBarraValor">{{ estatisticas.percentual_acerto_respondidas_label }}</strong>
+                        </div>
+                        <div class="stats-progress" role="progressbar"
+                            aria-label="Percentual de acerto" aria-valuemin="0" aria-valuemax="100"
+                            aria-valuenow="{{ estatisticas.percentual_acerto_respondidas or 0 }}">
+                            <span id="acertoBarra"
+                                style="--bar-width: {{ estatisticas.percentual_acerto_respondidas or 0 }}%;"></span>
+                        </div>
+                        <p class="stats-hint" id="acertoDica">
+                            O acerto nas respondidas considera apenas as questões já respondidas.
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            <section class="stats-panel h-100" aria-labelledby="tituloCobertura">
+                <div class="stats-panel-head">
+                    <div>
+                        <h2 class="stats-panel-title" id="tituloCobertura">Cobertura do caderno</h2>
+                        <p class="stats-panel-subtitle">Quanto do caderno você já respondeu.</p>
+                    </div>
+                </div>
+
+                <div class="stats-coverage-layout">
+                    <div class="stats-doughnut stats-doughnut--coverage">
+                        <canvas id="graficoCobertura" role="img"
+                            aria-label="Gráfico de questões respondidas e não respondidas"></canvas>
+                        <div class="stats-doughnut-center" aria-hidden="true">
+                            <strong>{{ estatisticas.percentual_concluido_label }}</strong>
+                            <span>respondidas</span>
+                        </div>
+                    </div>
+
+                    <div class="stats-coverage-detail">
+                        <div class="stats-kv stats-kv--stack">
+                            <div>
+                                <span><i class="bi bi-check2-circle text-success" aria-hidden="true"></i>
+                                    Respondidas</span>
+                                <strong>{{ estatisticas.respondidas }}</strong>
+                            </div>
+                            <div>
+                                <span><i class="bi bi-circle text-warning" aria-hidden="true"></i>
+                                    Não respondidas</span>
+                                <strong>{{ estatisticas.nao_respondidas }}</strong>
+                            </div>
+                        </div>
+                        <div class="stats-progress">
+                            <span style="--bar-width: {{ estatisticas.percentual_concluido or 0 }}%;"></span>
+                        </div>
+                        <p class="stats-hint">
+                            {{ estatisticas.respondidas }} de {{ estatisticas.total_questoes }} questões
+                            concluídas.
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <section class="stats-panel mt-4" aria-labelledby="tituloGrupos">
+        <div class="stats-panel-head">
+            <div>
+                <h2 class="stats-panel-title" id="tituloGrupos">Desempenho por tópico</h2>
+                <p class="stats-panel-subtitle">
+                    Acerto e relevância dentro de cada recorte do caderno.
+                </p>
+            </div>
+            <div class="stats-segmented" role="group" aria-label="Granularidade dos grupos">
+                <button type="button" class="stats-segment is-active"
+                    data-granularidade="topico" aria-pressed="true">
+                    Tópicos
+                </button>
+                <button type="button" class="stats-segment"
+                    data-granularidade="subtopico" aria-pressed="false">
+                    Subtópicos
+                </button>
+            </div>
+        </div>
+
+        <div class="stats-chart-grid">
+            <div class="stats-chart-box">
+                <div class="stats-chart-heading">
+                    <h3>Percentual de acerto</h3>
+                    <span>base: <span class="js-base-acerto-label">respondidas</span></span>
+                </div>
+                <div class="stats-chart-canvas" id="grupoAcertoWrap">
+                    <canvas id="graficoGrupoAcerto" role="img"
+                        aria-label="Gráfico de acerto por tópico ou subtópico"></canvas>
+                </div>
+            </div>
+            <div class="stats-chart-box">
+                <div class="stats-chart-heading">
+                    <h3>Relevância no caderno</h3>
+                    <span>participação no total</span>
+                </div>
+                <div class="stats-chart-canvas" id="grupoRelevanciaWrap">
+                    <canvas id="graficoGrupoRelevancia" role="img"
+                        aria-label="Gráfico de relevância por tópico ou subtópico"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="statsListaTopicos" class="stats-groups">
+            {% for t in estatisticas.topicos %}
+            {{ grupo_row(t) }}
+            {% endfor %}
+        </div>
+        <div id="statsListaSubtopicos" class="stats-groups d-none">
+            {% for t in estatisticas.topicos %}
+            {% for s in t.subtopicos %}
+            {{ grupo_row(s, t.nome) }}
+            {% endfor %}
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="stats-panel mt-4" aria-labelledby="tituloTempo">
+        <div class="stats-panel-head">
+            <div>
+                <h2 class="stats-panel-title" id="tituloTempo">Tempo de resposta</h2>
+                <p class="stats-panel-subtitle">
+                    Média por questão, medida apenas enquanto ela esteve visível na tela.
+                </p>
+            </div>
+        </div>
+
+        <div class="stats-time-summary">
+            <div class="stats-time-highlight">
+                <span>Tempo médio por questão</span>
+                <strong>{{ estatisticas.tempo_medio_label }}</strong>
+            </div>
+            <div>
+                <span>Questões com tempo medido</span>
+                <strong>{{ estatisticas.amostras_tempo }} de {{ estatisticas.respondidas }}</strong>
+            </div>
+            <div>
+                <span>Como o tempo é contado</span>
+                <small>Descontando as pausas do cronômetro do caderno.</small>
+            </div>
+        </div>
+
+        {% if estatisticas.amostras_tempo == 0 %}
+        <div class="stats-inline-note" role="status">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            As respostas deste caderno ainda não têm tempo medido. As próximas respostas
+            enviadas pela página do caderno começarão a preencher esta seção.
+        </div>
+        {% endif %}
+
+        <div class="stats-table-wrap">
+            <table class="stats-table">
+                <caption class="visually-hidden">Tempo médio de resposta por questão do caderno</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Questão</th>
+                        <th scope="col">Tópico / subtópico</th>
+                        <th scope="col">Situação</th>
+                        <th scope="col" class="text-end">Tempo médio</th>
+                        <th scope="col" class="text-end">Tentativas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for q in estatisticas.questoes %}
+                    <tr>
+                        <td class="stats-table-pos">{{ q.posicao }}</td>
+                        <td>
+                            <a class="stats-question-link"
+                                href="{{ url_for('caderno.visualizar_caderno', id_caderno=id_caderno, page=q.pagina, _anchor='questao-' ~ q.id_questao) }}"
+                                title="Abrir questão no caderno">
+                                #{{ q.id_questao }}
+                            </a>
+                        </td>
+                        <td>
+                            <span class="stats-table-topic">{{ q.nome_topico }}</span>
+                            <span class="stats-table-subtopic">{{ q.nome_subtopico }}</span>
+                        </td>
+                        <td>
+                            {% if not q.respondida %}
+                            <span class="stats-status stats-status--pending">
+                                <i class="bi bi-circle" aria-hidden="true"></i> Não respondida
+                            </span>
+                            {% elif q.correta %}
+                            <span class="stats-status stats-status--correct">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Acerto
+                            </span>
+                            {% else %}
+                            <span class="stats-status stats-status--wrong">
+                                <i class="bi bi-x-circle-fill" aria-hidden="true"></i> Erro
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end stats-table-time">{{ q.tempo_medio_label }}</td>
+                        <td class="text-end">{{ q.tentativas if q.tentativas else '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</div>
+
+<div id="cadernoStatsConfig" class="d-none"
+    data-estatisticas='{{ estatisticas | tojson | safe }}'></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/caderno_estatisticas.js') }}"></script>
+{% endblock %}

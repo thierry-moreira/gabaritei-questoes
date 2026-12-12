@@ -500,17 +500,39 @@ function initQuestoes() {
             const formData = new FormData(form);
             const questaoId = formData.get('questao_id');
             const alternativaSelecionada = formData.get('res');
+            const idCaderno = formData.get('id_caderno');
 
             if (!alternativaSelecionada) return;
+
+            // Tempo medido pela página do caderno. O cronômetro considera
+            // apenas o período em que a questão esteve visível e não conta
+            // pausas da sessão de estudo. Fora do caderno, não envia nada.
+            const tempoRespostaMs = (() => {
+                if (!idCaderno || !window.CadernoTimer
+                    || typeof window.CadernoTimer.getQuestionElapsedMs !== 'function') {
+                    return null;
+                }
+                const valor = Number(window.CadernoTimer.getQuestionElapsedMs(questaoId));
+                return Number.isFinite(valor) && valor > 0 ? Math.round(valor) : null;
+            })();
 
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Analisando...';
 
             const endpoint = '/aluno/responder';
+            const payload = { questao_id: questaoId, alternativa: alternativaSelecionada };
+            if (idCaderno) payload.id_caderno = idCaderno;
+            if (idCaderno && tempoRespostaMs !== null) {
+                payload.tempo_resposta_ms = tempoRespostaMs;
+            }
+            if (idCaderno && window.CadernoTimer
+                && typeof window.CadernoTimer.stopQuestion === 'function') {
+                window.CadernoTimer.stopQuestion(questaoId);
+            }
 
             fetch(endpoint, {
                 method: 'POST',
-                body: JSON.stringify({ questao_id: questaoId, alternativa: alternativaSelecionada }),
+                body: JSON.stringify(payload),
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')

@@ -20,6 +20,7 @@ erDiagram
         int id_usuario FK
         text nome_caderno
         timestamptz criado_em
+        bigint progresso_questao_id FK
     }
 
     caderno_questoes {
@@ -93,14 +94,34 @@ sequenceDiagram
 *   **Método**: `GET`
 *   **Acesso**: `@aluno_required`
 *   **Lógica**:
-    1. Recupera o nome do caderno e a lista dos IDs das questões associadas a ele (ordenada por `caderno_questoes.ordem`; em ambiente sem a migration aplicada, usa o fallback sem ordenação explícita).
-    2. Busca o bloco detalhado das questões diretamente através da `view_questoes_completa` usando filtragem em massa (`.in_("id_questao", ids_questoes)`).
-    3. Cruza os IDs com o histórico do estudante (`historico_respostas`) para obter os acertos e erros ocorridos especificamente nessas questões.
+    1. Recupera o nome do caderno e o ponteiro `cadernos.progresso_questao_id` (quando a migration `caderno_progresso_retomada.sql` está aplicada; sem ela, a rota segue funcionando e apenas não persiste o cache).
+    2. Carrega os IDs das questões na ordem gravada em `caderno_questoes.ordem` (em ambiente sem a migration `caderno_filtros_ordem`, usa o fallback sem ordenação explícita).
+    3. Cruza os IDs com o histórico **do caderno** (`historico_respostas` filtrado por `id_usuario` + `id_caderno`) para obter respondidas, acertos e erros apenas das tentativas feitas naquele caderno. Respostas da página geral ou de outro caderno ficam de fora, então um caderno novo começa zerado mesmo que o aluno já tenha respondido as mesmas questões em outro lugar.
+    4. Busca os detalhes somente das **10 questões da página atual** na `view_questoes_completa` (`.in_("id_questao", ids_pagina)`), reduzindo o payload em cadernos grandes.
+*   **Retomada automática**: a posição de retomada é a **primeira questão ainda não respondida** na ordem do caderno. Com 50 questões, 21 respondidas e 10 por página, a próxima abertura cai na página 3, na questão 22. Se todas foram respondidas, retoma a última questão (fim do caderno). Sem `?page=` na URL, a rota responde `302` para `?page=N#questao-<id>`; com `?page=` explícito, respeita a navegação do aluno (a página é limitada entre 1 e o total). O ponteiro é recalculado a cada abertura e também após cada resposta enviada pela própria página do caderno, corrigindo respostas feitas em outra tela e questões removidas do caderno. O cache fica em `cadernos.progresso_questao_id` (FK para `questoes`, `ON DELETE SET NULL`) e nunca substitui o histórico como fonte de verdade.
+*   **Paginação**: 10 questões por página, com o mesmo componente `templates/components/pagination.html` da tela de Questões. O cabeçalho mostra "X de Y respondidas" e "Página A de B".
 *   **Coloração de Desempenho**: As questões resolvidas são renderizadas com badges indicativas:
     *   `Badge Verde (Acerto)`: Se o ID da questão está presente em `ids_acertos`.
     *   `Badge Vermelha (Erro)`: Se o ID da questão está presente em `ids_erros`.
+*   **Cronômetro da sessão**: ao abrir o caderno, o frontend inicia um contador local (`static/js/caderno_timer.js`) exibido no cabeçalho, com botão para pausar/retomar. O mostrador é calculado a partir de `Date.now()` (não da soma de ticks), então permanece preciso mesmo com a aba em segundo plano. O estado (tempo acumulado e pausado/andamento) é guardado em `sessionStorage` por caderno, então trocar de página ou recarregar dentro da mesma aba não zera a contagem; fechar a aba encerra a sessão. O objeto `window.CadernoTimer` expõe `pause()`, `resume()`, `isRunning()`, `getElapsedSeconds()`, `getQuestionElapsedMs(id)` e `stopQuestion(id)`.
+*   **Tempo por questão**: além do contador da sessão, o mesmo script observa a visibilidade dos cards (`IntersectionObserver`, com fallback sem ele) e acumula, por questão, apenas o tempo em que o card esteve na tela e o cronômetro estava rodando. Ao responder, `static/js/questoes_common.js` lê `getQuestionElapsedMs(id)`, envia `tempo_resposta_ms` junto de `id_caderno` para `/aluno/responder` e chama `stopQuestion(id)`. O backend valida o valor (inteiro entre 1 ms e 24 h) e só grava quando a resposta partiu do caderno; respostas antigas ou fora do caderno ficam com a coluna `NULL`.
 
-### 3. API assíncrona de CRUD (`/api/cadernos/...`)
+### 3. Estatísticas do Caderno (`/aluno/caderno/<id_caderno>/estatisticas`)
+*   **Método**: `GET`
+*   **Acesso**: `@aluno_required` + `@limiter.exempt`
+*   **Lógica**: valida a posse do caderno com o mesmo guard da visualização (caderno alheio/inexistente devolve **404**) e agrega, em `estatisticas_caderno.py`, o histórico de todas as questões do caderno. A tela é `templates/questoes/caderno_estatisticas.html`, com `static/js/caderno_estatisticas.js` (Chart.js) e `static/css/caderno_estatisticas.css`.
+*   **Fonte de verdade**: `historico_respostas` filtrado por `id_usuario` + `id_caderno` (o mesmo caderno da rota). Respostas globais (`id_caderno IS NULL`) e de outros cadernos não entram na agregação. Uma questão pode ter várias tentativas dentro do caderno; a situação atual usa a **tentativa mais recente** (`criado_em`, desempatada por `id_historico`). "Respondidas" conta IDs distintos com pelo menos uma tentativa no caderno.
+*   **Métricas**:
+    *   total, respondidas e não respondidas;
+    *   acerto nas respondidas (acertos ÷ respondidas) e acerto no total do caderno (acertos ÷ total), com alternância na interface;
+    *   acerto e relevância por tópico e por subtópico (relevância = questões do grupo ÷ total do caderno);
+    *   tempo médio por questão (média das tentativas com tempo medido) e tempo médio por grupo (média dos tempos médios das questões do grupo, para não inflar grupos com muitas tentativas);
+    *   tabela por questão com posição, página de retomada, situação, tentativas e tempo médio.
+*   **Dados de apoio**: tópico/subtópico vêm de `view_questoes_completa`; como a view não expõe `nome_subtopico`, os nomes são buscados em `subtopicos` apenas para os IDs presentes no caderno. Consultas são feitas em lotes de 100 IDs.
+*   **Degradação**: se a coluna `id_caderno` ainda não existir, o histórico do caderno é tratado como vazio (a página abre, mas não há como isolar tentativas antigas); sem `tempo_resposta_ms`, a consulta cai para a versão sem tempo e a página mostra "sem tempo medido". Caderno sem questões exibe um estado vazio com atalho para Meus Cadernos.
+*   **Acesso na interface**: botão "Estatísticas" no cabeçalho de `visualizar.html` e item no menu de cada card em `cadernos.html`.
+
+### 4. API assíncrona de CRUD (`/api/cadernos/...`)
 
 Para garantir uma experiência de uso rápida e sem reloads na interface web, as seguintes APIs em formato JSON são implementadas:
 
@@ -156,3 +177,24 @@ Para garantir uma experiência de uso rápida e sem reloads na interface web, as
 > único e a RPC transacional. A geração por filtros está ativa. O fallback sem
 > ordenação e a resposta **503** permanecem apenas como proteção para ambientes
 > onde a migration ainda não foi aplicada.
+
+> [!NOTE]
+> **Retomada em cadernos** (`docs/migrations/caderno_progresso_retomada.sql`,
+> aplicada em 2026-12-11 na versão `20261211235912`):
+> adiciona `cadernos.progresso_questao_id bigint` (FK para `questoes` com
+> `ON DELETE SET NULL`) e um índice parcial para a FK. A migration é
+> idempotente e não altera RLS/grants: a policy de UPDATE owner-only de
+> `cadernos` já cobre o novo campo. Sem a coluna, a rota continua calculando a
+> retomada pelo histórico, mas não persiste o cache.
+
+> [!NOTE]
+> **Histórico isolado por caderno** (`docs/migrations/historico_respostas_id_caderno.sql`,
+> aplicada em 2026-12-12 na versão `20261212014914`):
+> adiciona `historico_respostas.id_caderno uuid` nullable, FK para `cadernos`
+> com `ON DELETE CASCADE`, índice parcial `(id_usuario, id_caderno, id_questao)`
+> e grants por coluna. A página do caderno, a retomada e as estatísticas leem
+> somente as tentativas com o UUID do caderno; a página geral de questões e a
+> vitrine SEO leem somente `id_caderno IS NULL`. A validação de ownership em
+> `/aluno/responder` confirma em `caderno_questoes` que a questão pertence ao
+> caderno do aluno antes de gravar o vínculo. Sem a coluna, a resposta continua
+> sendo gravada sem origem e o histórico do caderno aparece vazio.

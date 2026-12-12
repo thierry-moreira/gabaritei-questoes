@@ -1,0 +1,193 @@
+/* --- CABEÇALHO DO CADERNO + CRONÔMETRO --- */
+.caderno-topbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.caderno-back {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--texto-secundario);
+    box-shadow: none;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.caderno-back:hover,
+.caderno-back:focus-visible {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+    color: var(--primary-color);
+}
+
+.caderno-back:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.caderno-topbar-info {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.caderno-topbar-title {
+    color: var(--texto-principal);
+    font-size: 1.5rem;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+}
+
+.caderno-count-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--primary-border);
+    border-radius: 50px;
+    background: var(--primary-soft);
+    color: var(--primary-color);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.caderno-count-badge i {
+    font-size: 0.75rem;
+}
+
+.caderno-stats-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 40px;
+    padding: 0 0.8rem;
+    flex: 0 0 auto;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--primary-color);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.caderno-stats-link:hover,
+.caderno-stats-link:focus-visible {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+    color: var(--primary-color);
+}
+
+.caderno-stats-link:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.caderno-stats-link i {
+    font-size: 0.95rem;
+}
+
+.caderno-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+    padding: 0.4rem 0.45rem 0.4rem 0.9rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    flex: 0 0 auto;
+}
+
+.caderno-timer-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.caderno-timer-caption {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--texto-secundario);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.caderno-timer-caption i {
+    color: var(--primary-color);
+    font-size: 0.875rem;
+}
+
+.caderno-timer-display {
+    color: var(--texto-principal);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    line-height: 1.1;
+}
+
+.caderno-timer.is-paused .caderno-timer-display {
+    color: var(--texto-secundario);
+}
+
+.caderno-timer-toggle {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg-elevated);
+    color: var(--primary-color);
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.caderno-timer-toggle:hover {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+}
+
+.caderno-timer-toggle:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.caderno-timer-toggle i {
+    font-size: 0.95rem;
+}
+
+@media (max-width: 575.98px) {
+    .caderno-timer {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .caderno-timer-info {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.65rem;
+    }
+}

@@ -123,6 +123,53 @@ alter table public.caderno_questoes drop column if exists ordem;
 > `id_questao` para `integer` pode falhar se existir vínculo com ID maior que
 > 2.147.483.647.
 
+## Retomada do estudo em cadernos (aplicada em 2026-12-11)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `caderno_progresso_retomada.sql` | **Aplicada em 2026-12-11 (versão `20261211235912`).** Adiciona `cadernos.progresso_questao_id bigint`, FK para `questoes(id_questao)` com `ON UPDATE CASCADE`/`ON DELETE SET NULL` e índice parcial `cadernos_progresso_questao_idx`. |
+| `test_caderno_progresso_retomada.sql` | Teste transacional (rollback): tipo da coluna, FK/SET NULL, índice parcial, persistência do ponteiro e rejeição de questão inexistente. |
+| `tests/test_progresso_caderno.py` | Testes unitários da primeira não respondida, página, total de páginas e atualização após resposta. |
+| `tests/test_caderno.py` | Regressão da paginação, redirect `?page=N#questao-<id>`, progresso persistido e retomada da última questão. |
+
+### O que a migration garante
+
+- **Cache de retomada:** `progresso_questao_id` guarda a próxima questão a
+  estudar (primeira não respondida na ordem do caderno). O histórico continua
+  sendo a fonte de verdade: a rota recalcula a posição a cada abertura e grava
+  o cache.
+- **Integridade:** a FK para `questoes` impede IDs inválidos e o
+  `ON DELETE SET NULL` limpa o ponteiro quando a questão é apagada. A FK é
+  indexada por um índice parcial (`WHERE progresso_questao_id IS NOT NULL`),
+  que cobre o `SET NULL` sem indexar a maioria dos cadernos sem progresso.
+- **Sem mudança de RLS:** a policy de UPDATE owner-only de `cadernos`
+  (`eh_dono_do_aluno(id_usuario)`) já autoriza o dono a gravar o campo; a
+  leitura owner-only também já cobre a coluna. Nenhum grant novo é necessário.
+- **Compatibilidade:** sem a coluna, as rotas continuam funcionando e apenas
+  não persistem o cache (fallback com `42703`); o restante da retomada é
+  calculado pelo histórico.
+
+### Como rodar o teste
+
+1. Execute `test_caderno_progresso_retomada.sql` no SQL Editor ou via MCP
+   `execute_sql`. O script usa uma questão real apenas como referência e
+   termina com `ROLLBACK` — nada fica no banco.
+2. Resultado esperado: `Todos os testes passaram`.
+3. Depois da aplicação, confira a coluna/constraint/índice e rode os advisors
+   de segurança e performance.
+
+### Rollback manual
+
+```sql
+drop index if exists public.cadernos_progresso_questao_idx;
+alter table public.cadernos
+    drop constraint if exists cadernos_progresso_questao_fkey;
+alter table public.cadernos
+    drop column if exists progresso_questao_id;
+```
+
 ## F-01 — RLS owner-only + conteúdo público
 
 Arquivos:
@@ -507,6 +554,162 @@ Arquivos:
 O teste cria um usuário e um comentário válidos, tenta os payloads proibidos
 (HTML no username/nome, 31 caracteres, texto vazio, 1001 caracteres e
 caractere de controle) e termina com `ROLLBACK` — nada fica no banco.
+
+## Tempo de resposta por tentativa (estatísticas do caderno)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `historico_respostas_tempo_resposta.sql` | **Aplicada em 2026-12-12 (versão `20261212011213`).** Adiciona `historico_respostas.tempo_resposta_ms integer` nullable, CHECK de sanidade (1 ms a 24 h), comentário de coluna e grants de SELECT/INSERT/UPDATE por coluna para `anon`, `authenticated` e `service_role`. |
+| `test_historico_respostas_tempo_resposta.sql` | Teste transacional (rollback): tipo/nullable, CHECK de 24 h, grants por coluna, persistência de um valor válido e aceitação de `NULL`. |
+| `tests/test_estatisticas_caderno.py` | Agregação da última tentativa, acerto nas respondidas/total, relevância de tópicos/subtópicos, tempo médio e fallback sem a coluna. |
+| `tests/test_aluno_questoes.py` | Regressão de `/aluno/responder`: grava tempo válido no caderno, ignora fora do caderno/tempo inválido e retenta sem a coluna se a migration estiver pendente. |
+
+### O que a migration garante
+
+- **Medição opcional:** a coluna é `NULL` para respostas antigas e para
+  respostas fora da página do caderno. O frontend mede apenas o período em que
+  o card esteve visível e o cronômetro da sessão estava rodando; ao responder,
+  envia `tempo_resposta_ms` junto de `id_caderno`.
+- **Sanidade:** a CHECK aceita `NULL` ou inteiro entre `1` e `86.400.000`
+  (24 h). O backend usa o mesmo limite (`estatisticas_caderno.py`) e descarta
+  valores inválidos sem rejeitar a resposta.
+- **Compatibilidade:** sem a coluna, o INSERT em `/aluno/responder` é repetido
+  sem `tempo_resposta_ms` (erros `42703`/`PGRST204`) e a página de estatísticas
+  continua abrindo, apenas exibindo "sem tempo medido".
+- **Grants:** a tabela usa privilégios por coluna; a migration concede
+  `SELECT` para os três papéis e `INSERT`/`UPDATE` para `authenticated` e
+  `service_role`, seguindo o padrão das demais colunas do histórico.
+
+### Como rodar o teste
+
+1. Execute `test_historico_respostas_tempo_resposta.sql` no SQL Editor ou via
+   MCP `execute_sql`. O script usa uma questão real apenas como referência e
+   termina com `ROLLBACK` — nada fica no banco.
+2. Resultado esperado: `Todos os testes passaram`.
+3. A página de estatísticas de um caderno fica em
+   `/aluno/caderno/<id_caderno>/estatisticas`; a agregação está em
+   `estatisticas_caderno.py` e não importa Flask.
+
+## Histórico isolado por caderno (aplicada em 2026-12-12)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `historico_respostas_id_caderno.sql` | **Aplicada em 2026-12-12 (versão `20261212014914`).** Adiciona `historico_respostas.id_caderno uuid` nullable, FK para `cadernos(id_caderno)` com `ON UPDATE CASCADE`/`ON DELETE CASCADE`, índice parcial `(id_usuario, id_caderno, id_questao)` — reordenado para `(id_caderno, id_usuario, id_questao)` pela migration `historico_respostas_caderno_fk_rls` — e grants de SELECT/INSERT/UPDATE por coluna. |
+| `test_historico_respostas_id_caderno.sql` | Teste transacional (rollback): tipo/nullable, FK em cascata, índice, grants por coluna, persistência do vínculo e preservação da resposta global (`id_caderno NULL`). |
+| `tests/test_progresso_caderno.py` | Normalização do UUID, validação de que a questão pertence ao caderno do aluno e leitura do histórico filtrada por `id_caderno`. |
+| `tests/test_estatisticas_caderno.py` | Agregação por caderno e fallback quando `id_caderno`/`tempo_resposta_ms` ainda não existem. |
+| `tests/test_aluno_questoes.py` | Validação de ownership no `/aluno/responder`, gravação de `id_caderno`/tempo e retry sem as colunas novas. |
+| `tests/test_caderno.py` | Visualização e estatísticas consultam o histórico com `id_usuario` + `id_caderno`. |
+
+### O que a migration garante
+
+- **Origem explícita:** `id_caderno = NULL` identifica respostas da página geral
+  de questões (histórico global); um UUID identifica a tentativa feita dentro
+  daquele caderno. A página do caderno, a retomada e as estatísticas filtram
+  pelo UUID; a página geral e a vitrine SEO leem somente `NULL`.
+- **Cadernos novos começam zerados:** toda resposta enviada pela página do
+  caderno grava `id_caderno`, então os badges/contadores do caderno contam
+  apenas o que foi respondido ali.
+- **Sem contaminação cruzada:** o backend valida o UUID e confirma em
+  `caderno_questoes` que a questão pertence a um caderno do próprio aluno antes
+  de gravar o vínculo. Um UUID arbitrário no payload não autoriza a escrita; a
+  resposta cai no histórico global (`id_caderno NULL`) e a retomada não avança.
+- **Exclusão em cascata:** apagar o caderno remove as tentativas feitas nele.
+  As respostas globais do aluno não são afetadas.
+- **Integridade/consulta:** a FK impede UUID de caderno inexistente e o índice
+  parcial `(id_caderno, id_usuario, id_questao)` cobre tanto o `ON DELETE
+  CASCADE` quanto a leitura quente do painel, sem indexar as respostas globais.
+- **Vínculo ao dono no banco:** a policy de INSERT exige que `id_caderno`
+  pertença ao mesmo `id_usuario` (migration `historico_respostas_caderno_fk_rls`);
+  respostas globais (`NULL`) continuam permitidas.
+- **Compatibilidade:** sem a coluna, o INSERT de `/aluno/responder` é repetido
+  sem `id_caderno` (e depois sem `tempo_resposta_ms` se preciso), e as telas do
+  caderno tratam o histórico como vazio em vez de falhar. Tentativas antigas
+  ficam com `id_caderno NULL`; cadernos criados antes da migration começam com
+  histórico de caderno vazio, pois não há como atribuir o passado com segurança.
+
+### Como rodar o teste
+
+1. Execute `test_historico_respostas_id_caderno.sql` no SQL Editor ou via MCP
+   `execute_sql`. O script usa uma questão e um usuário reais apenas como
+   referência e termina com `ROLLBACK` — nada fica no banco.
+2. Resultado esperado: `Todos os testes passaram`.
+3. Depois da aplicação, confira a coluna/constraint/índice e rode os advisors
+   de segurança e performance.
+
+### Rollback manual
+
+```sql
+-- Restaura a policy de INSERT anterior antes de remover a coluna.
+drop policy if exists anon_escreve_dados_aluno on public.historico_respostas;
+create policy anon_escreve_dados_aluno on public.historico_respostas
+    as permissive for insert to anon, authenticated
+    with check (public.eh_dono_do_aluno(id_usuario));
+
+drop index if exists public.historico_respostas_caderno_idx;
+alter table public.historico_respostas
+    drop constraint if exists historico_respostas_id_caderno_fkey;
+alter table public.historico_respostas
+    drop column if exists id_caderno;
+```
+
+> [!WARNING]
+> O rollback descarta os vínculos de origem das tentativas. As respostas
+> continuam no histórico, mas passam a ser tratadas como globais na página de
+> questões. Use apenas em ambiente de teste ou com backup.
+
+## Correção do índice da FK e RLS do vínculo por caderno (aplicada em 2026-12-12)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `historico_respostas_caderno_fk_rls.sql` | **Aplicada em 2026-12-12 (versão `20261212021016`).** Reordena `historico_respostas_caderno_idx` para `(id_caderno, id_usuario, id_questao)` — cobre a FK do `ON DELETE CASCADE` e mantém a leitura do painel — e recria a policy de INSERT de `historico_respostas` exigindo que `id_caderno` pertença ao mesmo aluno. |
+| `test_historico_respostas_caderno_fk_rls.sql` | Teste transacional (rollback): primeira coluna do índice, predicado parcial, policy com checagem de caderno e comportamento real do RLS (global + próprio caderno passam; caderno alheio falha com `42501`). |
+
+### O que a correção garante
+
+- **Índice da FK:** o advisor `unindexed_foreign_keys` deixa de apontar
+  `historico_respostas_id_caderno_fkey`; o mesmo índice continua atendendo a
+  consulta `(id_usuario, id_caderno, id_questao)` do painel.
+- **RLS do vínculo:** mesmo que alguém chame o PostgREST direto com o JWT do
+  aluno, não consegue gravar `historico_respostas.id_caderno` apontando para o
+  caderno de outro aluno. A validação da rota `/aluno/responder` continua
+  existindo como primeira barreira; a policy é a segunda.
+- **Compatibilidade:** respostas globais (`id_caderno NULL`) e respostas no
+  próprio caderno seguem funcionando; o app já envia `id_usuario` como texto e
+  `id_caderno` validado.
+
+### Como rodar o teste
+
+1. Execute `test_historico_respostas_caderno_fk_rls.sql` no SQL Editor ou via
+   MCP `execute_sql`. O script usa um usuário com Auth e um segundo usuário
+   apenas como referência; termina com `ROLLBACK`.
+2. Resultado esperado: `Todos os testes passaram`.
+3. O teste troca para o papel `authenticated` e simula o JWT via
+   `request.jwt.claims`, então valida a policy de verdade (não só o texto).
+
+### Rollback da correção
+
+```sql
+drop index if exists public.historico_respostas_caderno_idx;
+create index if not exists historico_respostas_caderno_idx
+    on public.historico_respostas (id_usuario, id_caderno, id_questao)
+    where id_caderno is not null;
+
+drop policy if exists anon_escreve_dados_aluno on public.historico_respostas;
+create policy anon_escreve_dados_aluno on public.historico_respostas
+    as permissive for insert to anon, authenticated
+    with check (public.eh_dono_do_aluno(id_usuario));
+```
+
+> [!WARNING]
+> O rollback da correção restaura a policy antiga e volta a permitir o vínculo
+> com caderno alheio se a rota for contornada. Use apenas para diagnóstico.
 
 ## Outras migrations
 

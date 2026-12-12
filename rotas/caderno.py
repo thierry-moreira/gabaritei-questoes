@@ -5,6 +5,7 @@ from uuid import UUID
 
 from banco_dados_aluno import supabase
 from extensoes import limiter
+from estatisticas_caderno import carregar_estatisticas_caderno
 from filtros_questoes import (
     MAXIMO_QUESTOES_CADERNO,
     carregar_catalogos_filtros,
@@ -12,6 +13,16 @@ from filtros_questoes import (
     contar_questoes,
     normalizar_filtros,
     selecionar_ids_questoes,
+)
+from progresso_caderno import (
+    QUESTOES_POR_PAGINA,
+    atualizar_progresso_caderno,
+    calcular_retomada,
+    carregar_caderno_com_progresso,
+    carregar_historico_caderno,
+    carregar_ids_questoes_caderno,
+    pagina_da_questao,
+    total_paginas,
 )
 from utils import safe_execute, aluno_required
 
@@ -34,53 +45,6 @@ def _catalogos_filtros():
             'escolaridades': [],
             'anos': [str(ano) for ano in range(2026, 1999, -1)],
         }
-
-
-def _ids_questoes_do_caderno(id_caderno):
-    """IDs na ordem gravada em `caderno_questoes.ordem`.
-
-    Antes da migration `caderno_filtros_ordem`, a coluna não existe: o
-    fallback mantém o comportamento antigo (sem ordenação explícita) até o
-    operador aplicar o SQL.
-    """
-    try:
-        res = safe_execute(
-            supabase.table("caderno_questoes")
-            .select("id_questao, ordem")
-            .eq("id_caderno", id_caderno)
-            .eq("id_usuario", current_user.id)
-        )
-        if res and isinstance(res.data, list):
-            linhas = [
-                item
-                for item in res.data
-                if isinstance(item, dict) and item.get("id_questao") is not None
-            ]
-            if any("ordem" in item for item in linhas):
-                linhas.sort(
-                    key=lambda item: (
-                        item.get("ordem") is None,
-                        item.get("ordem") or 0,
-                    )
-                )
-            return [int(item["id_questao"]) for item in linhas]
-    except Exception as e:
-        texto = str(e)
-        if "42703" not in texto and "ordem" not in texto.lower():
-            raise
-        print("⚠️ Coluna ordem ausente; aplique docs/migrations/caderno_filtros_ordem.sql.")
-
-    res = safe_execute(
-        supabase.table("caderno_questoes")
-        .select("id_questao")
-        .eq("id_caderno", id_caderno)
-        .eq("id_usuario", current_user.id)
-    )
-    return [
-        int(item["id_questao"])
-        for item in (res.data or [])
-        if isinstance(item, dict) and item.get("id_questao") is not None
-    ]
 
 
 def _reordenar_questoes(questoes, ids_ordenados):
@@ -210,12 +174,11 @@ def visualizar_pasta(id_pasta):
 @aluno_required
 def visualizar_caderno(id_caderno):
     try:
-        res_caderno = safe_execute(
-            supabase.table("cadernos")
-            .select("nome_caderno")
-            .eq("id_caderno", id_caderno)
-            .eq("id_usuario", current_user.id)
-            .limit(1)
+        res_caderno = carregar_caderno_com_progresso(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno,
+            id_usuario=current_user.id,
         )
     except Exception as e:
         print(f"❌ ERRO CRÍTICO NO CADERNO: {str(e)}")
@@ -224,44 +187,142 @@ def visualizar_caderno(id_caderno):
     if not res_caderno or not res_caderno.data:
         abort(404)
 
-    nome_caderno = res_caderno.data[0].get('nome_caderno', "Caderno sem nome")
+    caderno = res_caderno.data[0]
+    nome_caderno = caderno.get('nome_caderno', "Caderno sem nome")
+    progresso_salvo = caderno.get('progresso_questao_id')
 
     try:
-        ids_questoes = _ids_questoes_do_caderno(id_caderno)
+        ids_questoes = carregar_ids_questoes_caderno(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno,
+            id_usuario=current_user.id,
+        )
+        total_questoes = len(ids_questoes)
+        paginas = total_paginas(total_questoes)
 
-        questoes_lista = []
-        ids_acertos = []
-        ids_erros = []
+        respondidas, ids_acertos, ids_erros = carregar_historico_caderno(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno,
+            id_usuario=current_user.id,
+            ids_questoes=ids_questoes,
+        )
 
-        if ids_questoes:
-            query_detalhes = supabase.table("view_questoes_completa")\
-                .select("*, alternativas_questao(*)")\
-                .in_("id_questao", ids_questoes)
-            res_detalhes = safe_execute(query_detalhes)
-            if res_detalhes and res_detalhes.data:
-                questoes_lista = _reordenar_questoes(res_detalhes.data, ids_questoes)
+        indice_retomada, questao_retomada = calcular_retomada(
+            ids_questoes, respondidas
+        )
 
-            historico = safe_execute(
-                supabase.table('historico_respostas')
-                .select('id_questao, is_correct')
-                .eq('id_usuario', str(current_user.id))
-                .in_('id_questao', ids_questoes)
+        pagina_solicitada = request.args.get('page', type=int)
+        if pagina_solicitada is None:
+            pagina_atual = pagina_da_questao(indice_retomada)
+        else:
+            pagina_atual = min(max(pagina_solicitada, 1), paginas)
+
+        # O ponteiro é cache: recalcular a cada abertura corrige respostas
+        # feitas em outra tela e questões removidas do caderno.
+        if questao_retomada != progresso_salvo:
+            atualizar_progresso_caderno(
+                cliente=supabase,
+                executar=safe_execute,
+                id_caderno=id_caderno,
+                id_usuario=current_user.id,
+                progresso_questao_id=questao_retomada,
             )
 
-            if historico and historico.data and isinstance(historico.data, list) and len(historico.data) > 0:
-                historico_list: list[dict[str, Any]] = historico.data
-                ids_acertos = [h['id_questao'] for h in historico_list if h['is_correct']]
-                ids_erros = [h['id_questao'] for h in historico_list if not h['is_correct']]
+        # Sem `page` na URL, a retomada é automática. O redirect leva a âncora
+        # da questão para o navegador rolar direto até ela.
+        if (
+            pagina_solicitada is None
+            and indice_retomada is not None
+            and indice_retomada > 0
+        ):
+            return redirect(
+                url_for(
+                    'caderno.visualizar_caderno',
+                    id_caderno=id_caderno,
+                    page=pagina_atual,
+                    _anchor=f'questao-{questao_retomada}',
+                )
+            )
+
+        inicio = (pagina_atual - 1) * QUESTOES_POR_PAGINA
+        ids_pagina = ids_questoes[inicio:inicio + QUESTOES_POR_PAGINA]
+
+        questoes_lista = []
+        if ids_pagina:
+            query_detalhes = supabase.table("view_questoes_completa")\
+                .select("*, alternativas_questao(*)")\
+                .in_("id_questao", ids_pagina)
+            res_detalhes = safe_execute(query_detalhes)
+            if res_detalhes and res_detalhes.data:
+                questoes_lista = _reordenar_questoes(res_detalhes.data, ids_pagina)
 
         return render_template('questoes/visualizar.html',
                                nome_caderno=nome_caderno,
                                questoes=questoes_lista,
                                id_caderno=id_caderno,
                                ids_acertos=ids_acertos,
-                               ids_erros=ids_erros)
+                               ids_erros=ids_erros,
+                               pagina_atual=pagina_atual,
+                               tem_anterior=pagina_atual > 1,
+                               tem_proxima=pagina_atual < paginas,
+                               total_questoes=total_questoes,
+                               total_respondidas=len(respondidas),
+                               total_paginas=paginas)
     except Exception as e:
         print(f"❌ ERRO CRÍTICO NO CADERNO: {str(e)}")
         return redirect(url_for('caderno.meus_cadernos'))
+
+
+@caderno_bp.route('/aluno/caderno/<id_caderno>/estatisticas')
+@limiter.exempt
+@aluno_required
+def estatisticas_caderno(id_caderno):
+    """Painel de desempenho do caderno: cobertura, acerto, relevância e tempo."""
+    try:
+        res_caderno = carregar_caderno_com_progresso(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno,
+            id_usuario=current_user.id,
+        )
+    except Exception as e:
+        print(f"❌ ERRO AO CARREGAR CADERNO PARA ESTATÍSTICAS: {e}")
+        return redirect(url_for('caderno.meus_cadernos'))
+
+    if not res_caderno or not res_caderno.data:
+        abort(404)
+
+    caderno = res_caderno.data[0]
+    nome_caderno = caderno.get('nome_caderno', "Caderno sem nome")
+
+    try:
+        ids_questoes = carregar_ids_questoes_caderno(
+            cliente=supabase,
+            executar=safe_execute,
+            id_caderno=id_caderno,
+            id_usuario=current_user.id,
+        )
+        estatisticas = carregar_estatisticas_caderno(
+            cliente=supabase,
+            executar=safe_execute,
+            id_usuario=current_user.id,
+            id_caderno=id_caderno,
+            ids_questoes=ids_questoes,
+        )
+    except Exception as e:
+        print(f"❌ ERRO AO CARREGAR ESTATÍSTICAS DO CADERNO: {e}")
+        return redirect(
+            url_for('caderno.visualizar_caderno', id_caderno=id_caderno)
+        )
+
+    return render_template(
+        'questoes/caderno_estatisticas.html',
+        nome_caderno=nome_caderno,
+        id_caderno=id_caderno,
+        estatisticas=estatisticas,
+    )
 
 
 @caderno_bp.route('/api/pastas', methods=['GET'])

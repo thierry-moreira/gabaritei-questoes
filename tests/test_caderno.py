@@ -22,6 +22,45 @@ class TestCadernoBlueprint(unittest.TestCase):
         app.config['LOGIN_DISABLED'] = True  # Ignora o decorator @login_required do Flask-Login
         self.client = app.test_client()
 
+    def _mocks_caderno(self, mock_supabase, ids, respondidas=(), progresso=None):
+        """Monta as consultas de caderno/questões/histórico usadas pela rota."""
+        mocks = {
+            nome: MagicMock()
+            for nome in ('cadernos', 'caderno_questoes', 'view_questoes_completa', 'historico_respostas')
+        }
+        mock_supabase.table.side_effect = lambda nome: mocks[nome]
+
+        res_caderno = MagicMock()
+        res_caderno.data = [{
+            "nome_caderno": "Caderno de retomada",
+            "progresso_questao_id": progresso,
+        }]
+        res_ids = MagicMock()
+        res_ids.data = [
+            {"id_questao": id_questao, "ordem": indice + 1}
+            for indice, id_questao in enumerate(ids)
+        ]
+        res_historico = MagicMock()
+        res_historico.data = [
+            {"id_questao": id_questao, "is_correct": True}
+            for id_questao in respondidas
+        ]
+        res_detalhes = MagicMock()
+        res_detalhes.data = [
+            {
+                "id_questao": id_questao,
+                "enunciado": f"Questao {id_questao}",
+                "alternativas_questao": [],
+            }
+            for id_questao in ids
+        ]
+
+        mocks['cadernos'].select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = res_caderno
+        mocks['caderno_questoes'].select.return_value.eq.return_value.eq.return_value.execute.return_value = res_ids
+        mocks['historico_respostas'].select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value = res_historico
+        mocks['view_questoes_completa'].select.return_value.in_.return_value.execute.return_value = res_detalhes
+        return mocks
+
     # -------------------------------------------------------------------------
     # Testes das Rotas de Visualização (Painel e Detalhes)
     # -------------------------------------------------------------------------
@@ -209,9 +248,11 @@ class TestCadernoBlueprint(unittest.TestCase):
         mocks['cadernos'].select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = mock_res_nome
         mocks['caderno_questoes'].select.return_value.eq.return_value.eq.return_value.execute.return_value = mock_res_ids
         mocks['view_questoes_completa'].select.return_value.in_.return_value.execute.return_value = mock_res_detalhes
-        mocks['historico_respostas'].select.return_value.eq.return_value.in_.return_value.execute.return_value = mock_res_historico
+        mocks['historico_respostas'].select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value = mock_res_historico
 
-        response = self.client.get(f'/aluno/caderno/{id_caderno}')
+        # `page=1` explícito: com todas respondidas, a abertura sem page
+        # redirecionaria para a última questão (retomada).
+        response = self.client.get(f'/aluno/caderno/{id_caderno}?page=1')
         self.assertEqual(response.status_code, 200)
         conteudo = response.data.decode('utf-8')
         self.assertIn("Caderno de Constitucional", conteudo)
@@ -235,10 +276,15 @@ class TestCadernoBlueprint(unittest.TestCase):
             mocks['caderno_questoes'].select.return_value.eq.return_value.eq.call_args_list,
             [call('id_usuario', 12345)],
         )
-        # O histórico usa current_user.id (12345), não o id legado da sessão.
+        # O histórico usa current_user.id (12345), não o id legado da sessão,
+        # e filtra pelo caderno aberto.
         self.assertEqual(
             mocks['historico_respostas'].select.return_value.eq.call_args_list,
             [call('id_usuario', '12345')],
+        )
+        self.assertEqual(
+            mocks['historico_respostas'].select.return_value.eq.return_value.eq.call_args_list,
+            [call('id_caderno', id_caderno)],
         )
 
     @patch('rotas.caderno.supabase')
@@ -271,6 +317,177 @@ class TestCadernoBlueprint(unittest.TestCase):
             mocks['cadernos'].select.return_value.eq.return_value.eq.call_args_list,
             [call('id_usuario', 12345)],
         )
+
+    # -------------------------------------------------------------------------
+    # Testes da Página de Estatísticas do Caderno
+    # -------------------------------------------------------------------------
+
+    def _mocks_estatisticas(
+        self, mock_supabase, ids, metadados=None, subtopicos=None, tentativas=None
+    ):
+        """Monta as consultas feitas pela página de estatísticas."""
+        mocks = {
+            nome: MagicMock()
+            for nome in (
+                'cadernos',
+                'caderno_questoes',
+                'view_questoes_completa',
+                'subtopicos',
+                'historico_respostas',
+            )
+        }
+        mock_supabase.table.side_effect = lambda nome: mocks[nome]
+
+        res_caderno = MagicMock()
+        res_caderno.data = [{
+            "nome_caderno": "Caderno de retomada",
+            "progresso_questao_id": None,
+        }]
+        res_ids = MagicMock()
+        res_ids.data = [
+            {"id_questao": id_questao, "ordem": indice + 1}
+            for indice, id_questao in enumerate(ids)
+        ]
+        res_metadados = MagicMock()
+        res_metadados.data = metadados or []
+        res_subtopicos = MagicMock()
+        res_subtopicos.data = subtopicos or []
+        res_tentativas = MagicMock()
+        res_tentativas.data = tentativas or []
+
+        mocks['cadernos'].select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = res_caderno
+        mocks['caderno_questoes'].select.return_value.eq.return_value.eq.return_value.execute.return_value = res_ids
+        mocks['view_questoes_completa'].select.return_value.in_.return_value.execute.return_value = res_metadados
+        mocks['subtopicos'].select.return_value.in_.return_value.execute.return_value = res_subtopicos
+        mocks['historico_respostas'].select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value = res_tentativas
+        return mocks
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_estatisticas_caderno_renderiza_metricas_e_grupos(
+        self, mock_get_user, mock_supabase
+    ):
+        """Agrega cobertura, acerto, relevância e tempo na página do caderno."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000003'
+        mocks = self._mocks_estatisticas(
+            mock_supabase,
+            ids=[10, 11, 12],
+            metadados=[
+                {
+                    "id_questao": 10, "id_topico": 1, "nome_topico": "Tópico A",
+                    "id_subtopico": 101, "id_materia": 1, "nome_materia": "Matéria",
+                },
+                {
+                    "id_questao": 11, "id_topico": 1, "nome_topico": "Tópico A",
+                    "id_subtopico": 101, "id_materia": 1, "nome_materia": "Matéria",
+                },
+                {
+                    "id_questao": 12, "id_topico": 2, "nome_topico": "Tópico B",
+                    "id_subtopico": 201, "id_materia": 1, "nome_materia": "Matéria",
+                },
+            ],
+            subtopicos=[
+                {"id_subtopico": 101, "nome_subtopico": "Sub A1"},
+                {"id_subtopico": 201, "nome_subtopico": "Sub B1"},
+            ],
+            tentativas=[
+                {
+                    "id_historico": "h1", "id_questao": 10, "is_correct": True,
+                    "criado_em": "2026-01-01T10:00:00+00:00", "tempo_resposta_ms": 12000,
+                },
+                {
+                    "id_historico": "h2", "id_questao": 11, "is_correct": True,
+                    "criado_em": "2026-01-01T10:00:00+00:00", "tempo_resposta_ms": 18000,
+                },
+            ],
+        )
+
+        with self.client.session_transaction() as sess:
+            sess['id_usuario'] = 99999
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}/estatisticas')
+
+        self.assertEqual(response.status_code, 200)
+        conteudo = response.data.decode('utf-8')
+        self.assertIn("Estatísticas do caderno", conteudo)
+        self.assertIn("Caderno de retomada", conteudo)
+        self.assertIn("Cobertura do caderno", conteudo)
+        self.assertIn("Não respondidas", conteudo)
+        # O resumo fica nos cards; o cabeçalho não repete os badges.
+        self.assertIn("stats-metric-card", conteudo)
+        self.assertNotIn("stats-topbar-meta", conteudo)
+        self.assertIn("Tópico A", conteudo)
+        self.assertIn("Tópico B", conteudo)
+        self.assertIn("Sub A1", conteudo)
+        self.assertIn("66,7%", conteudo)
+        self.assertIn("15 s", conteudo)
+
+        # A página usa o dono autenticado, nunca o id legado da sessão.
+        self.assertEqual(
+            mocks['cadernos'].select.return_value.eq.return_value.eq.call_args_list,
+            [call('id_usuario', 12345)],
+        )
+        self.assertEqual(
+            mocks['historico_respostas'].select.return_value.eq.call_args_list,
+            [call('id_usuario', '12345')],
+        )
+        self.assertEqual(
+            mocks['historico_respostas'].select.return_value.eq.return_value.eq.call_args_list,
+            [call('id_caderno', id_caderno)],
+        )
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_estatisticas_caderno_alheio_retorna_404(self, mock_get_user, mock_supabase):
+        """Caderno de outro aluno: 404 e nenhuma consulta às questões."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000004'
+        res_vazio = MagicMock()
+        res_vazio.data = []
+
+        mocks = {'cadernos': MagicMock()}
+        mock_supabase.table.side_effect = lambda nome: mocks[nome]
+        mocks['cadernos'].select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = res_vazio
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}/estatisticas')
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(mock_supabase.table.call_count, 1)
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_estatisticas_caderno_vazio_renderiza_estado_vazio(
+        self, mock_get_user, mock_supabase
+    ):
+        """Caderno sem questões não consulta metadados e mostra o empty state."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000005'
+        mocks = self._mocks_estatisticas(mock_supabase, ids=[])
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}/estatisticas')
+
+        self.assertEqual(response.status_code, 200)
+        conteudo = response.data.decode('utf-8')
+        self.assertIn("Este caderno ainda não tem questões", conteudo)
+        self.assertEqual(mocks['view_questoes_completa'].select.call_count, 0)
+        self.assertEqual(mocks['subtopicos'].select.call_count, 0)
+        self.assertEqual(mocks['historico_respostas'].select.call_count, 0)
 
     # -------------------------------------------------------------------------
     # Testes das APIs de Listagem e Criação
@@ -565,7 +782,7 @@ class TestCadernoBlueprint(unittest.TestCase):
         mocks['cadernos'].select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = mock_res_nome
         mocks['caderno_questoes'].select.return_value.eq.return_value.eq.return_value.execute.return_value = mock_res_ids
         mocks['view_questoes_completa'].select.return_value.in_.return_value.execute.return_value = mock_res_detalhes
-        mocks['historico_respostas'].select.return_value.eq.return_value.in_.return_value.execute.return_value = mock_res_historico
+        mocks['historico_respostas'].select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value = mock_res_historico
 
         response = self.client.get(f'/aluno/caderno/{id_caderno}')
         self.assertEqual(response.status_code, 200)
@@ -573,6 +790,119 @@ class TestCadernoBlueprint(unittest.TestCase):
         mocks['caderno_questoes'].select.assert_called_with('id_questao, ordem')
         html = response.data.decode('utf-8')
         self.assertLess(html.index('Questao 10'), html.index('Questao 11'))
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_visualizar_caderno_retoma_primeira_nao_respondida(
+        self, mock_get_user, mock_supabase
+    ):
+        """21 respondidas de 50 → página 3, questão 22, com cache persistido."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000008'
+        ids = list(range(1, 51))
+        mocks = self._mocks_caderno(
+            mock_supabase, ids, respondidas=range(1, 22)
+        )
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}')
+
+        self.assertEqual(response.status_code, 302)
+        location = response.headers['Location']
+        self.assertIn('page=3', location)
+        self.assertIn('#questao-22', location)
+        mocks['cadernos'].update.assert_called_with(
+            {"progresso_questao_id": 22}
+        )
+        mocks['cadernos'].update.return_value.eq.assert_any_call(
+            'id_caderno', id_caderno
+        )
+        mocks['cadernos'].update.return_value.eq.return_value.eq.assert_any_call(
+            'id_usuario', 12345
+        )
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_visualizar_caderno_pagina_explicita_renderiza_dez(
+        self, mock_get_user, mock_supabase
+    ):
+        """?page=2 busca e renderiza só as 10 questões daquela página."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000009'
+        ids = list(range(101, 126))
+        mocks = self._mocks_caderno(mock_supabase, ids)
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}?page=2')
+
+        self.assertEqual(response.status_code, 200)
+        html = response.data.decode('utf-8')
+        self.assertIn('Questao 111', html)
+        self.assertIn('Questao 120', html)
+        self.assertNotIn('Questao 110', html)
+        self.assertNotIn('Questao 121', html)
+        self.assertIn('Página 2 de 3', html)
+        self.assertIn('name="id_caderno"', html)
+        self.assertIn(id_caderno, html)
+        self.assertEqual(
+            mocks['view_questoes_completa'].select.return_value.in_.call_args,
+            call('id_questao', ids[10:20]),
+        )
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_visualizar_caderno_todas_respondidas_retoma_ultima(
+        self, mock_get_user, mock_supabase
+    ):
+        """Sem lacunas, a retomada vai para a última questão do caderno."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000010'
+        ids = list(range(201, 216))
+        self._mocks_caderno(mock_supabase, ids, respondidas=ids)
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}')
+
+        self.assertEqual(response.status_code, 302)
+        location = response.headers['Location']
+        self.assertIn('page=2', location)
+        self.assertIn('#questao-215', location)
+
+    @patch('rotas.caderno.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_visualizar_caderno_pagina_fora_do_intervalo_e_limitada(
+        self, mock_get_user, mock_supabase
+    ):
+        """?page=99 cai na última página em vez de buscar um offset vazio."""
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        id_caderno = '00000000-0000-4000-8000-000000000011'
+        ids = list(range(301, 326))
+        self._mocks_caderno(mock_supabase, ids)
+
+        response = self.client.get(f'/aluno/caderno/{id_caderno}?page=99')
+
+        self.assertEqual(response.status_code, 200)
+        html = response.data.decode('utf-8')
+        self.assertIn('Questao 325', html)
+        self.assertNotIn('Questao 301', html)
+        self.assertIn('Página 3 de 3', html)
 
     @patch('rotas.caderno.carregar_catalogos_filtros')
     @patch('rotas.caderno.safe_execute')
