@@ -8,6 +8,7 @@ from extensoes import limiter
 from estatisticas_caderno import carregar_estatisticas_caderno
 from filtros_questoes import (
     MAXIMO_QUESTOES_CADERNO,
+    TAGS_QUESTOES,
     carregar_catalogos_filtros,
     carregar_historico_respostas,
     contar_questoes,
@@ -44,6 +45,7 @@ def _catalogos_filtros():
             'orgaos': [],
             'escolaridades': [],
             'anos': [str(ano) for ano in range(2026, 1999, -1)],
+            'tags': list(TAGS_QUESTOES),
         }
 
 

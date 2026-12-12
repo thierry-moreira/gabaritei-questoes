@@ -260,6 +260,7 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
     orgaos = catalogos['orgaos']
     escolaridades = catalogos['escolaridades']
     anos_disponiveis = catalogos['anos']
+    tags = catalogos['tags']
 
     pagina_atual = int(request.args.get('page', 1))
     itens_por_pagina = 10
@@ -290,7 +291,7 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
     if request.path == url_for('questao.resolver_questoes') and len(filtros['id_materia']) == 1 and not (
         filtros['id_topico'] or filtros['id_subtopico'] or filtros['id_banca']
         or filtros['id_orgao'] or filtros['ano'] or filtros['id_nivel']
-        or filtros['id_cargo'] or filtros['tipo_questao']
+        or filtros['id_cargo'] or filtros['tipo_questao'] or filtros['tag']
     ):
         target_m = next((m for m in materias if str(m['id_materia']) == filtros['id_materia'][0]), None)
         if target_m:
@@ -365,10 +366,11 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
                            tem_anterior=tem_anterior,
                            materias=materias, 
                            bancas=bancas, 
-                           orgaos=orgaos, 
-                           escolaridades=escolaridades, 
-                           anos=anos_disponiveis,
-                           f_status=f_status,
+                            orgaos=orgaos,
+                            escolaridades=escolaridades,
+                            anos=anos_disponiveis,
+                            tags=tags,
+                            f_status=f_status,
                            ids_acertos=ids_acertos,
                            ids_erros=ids_erros,
                            filtros_salvos=filtros_salvos,

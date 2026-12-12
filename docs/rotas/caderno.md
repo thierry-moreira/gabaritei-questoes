@@ -160,7 +160,7 @@ Para garantir uma experiência de uso rápida e sem reloads na interface web, as
 
 ## 🧩 Filtros compartilhados e frontend do criador
 
-- **Fonte única dos filtros:** `filtros_questoes.py` normaliza query string/JSON, carrega catálogos, aplica os filtros na `view_questoes_completa`, conta com `HEAD` + count exato e seleciona os IDs. `rotas/questao.py` e `rotas/caderno.py` usam o mesmo módulo — não existe uma segunda regra de filtros para cadernos.
+- **Fonte única dos filtros:** `filtros_questoes.py` normaliza query string/JSON, carrega catálogos, aplica os filtros na `view_questoes_completa`, conta com `HEAD` + count exato e seleciona os IDs. O seletor de tag começa em **Todas as tags** e oferece **Miscelânea**, **Jurisprudência/Súmula** e **Doutrina**; o backend valida a allowlist e aplica correspondência exata. A coluna é projetada pela view via migration `questoes_tag_view`. `rotas/questao.py` e `rotas/caderno.py` usam o mesmo módulo — não existe uma segunda regra de filtros para cadernos.
 - **Macro Jinja único:** `templates/components/sidebar_filtros.html` expõe `render_filtros_campos(...)` (campos puros) usado pela sidebar de Questões e pelo modal `#modalGerarCaderno`. `render_sidebar_filtros` continua montando o accordion, filtros salvos e botões da tela de Questões.
 - **JS compartilhado:** `static/js/filtros_questoes.js` cuida de busca, cascatas (matéria → assunto e órgão → cargo), leitura/limpeza de estado, chips e do evento `filtros:alterados`. `questoes_common.js` apenas delega; `criador_caderno.js` consome o mesmo estado no modal.
 - **Tópico e subtópicos:** marcar um tópico inclui implicitamente todos os seus subtópicos. Só o tópico aparece marcado e o filtro viaja como `id_topico`; a `view_questoes_completa` deriva o tópico do subtópico de cada questão, então a seleção cobre todos os filhos sem gerar chips extras. Subtópicos individuais continuam selecionáveis quando o tópico não está marcado.
@@ -168,7 +168,7 @@ Para garantir uma experiência de uso rápida e sem reloads na interface web, as
 - **Contagem em tempo real:** cada alteração de filtro agenda (debounce de 400 ms) um POST em `/api/cadernos/contar`; o botão "Gerar caderno" só habilita quando há nome, quantidade válida (1..500 ou vazio = todas) e total > 0.
 - **Ordem:** "Padrão (ID)" usa `id_questao`; "Aleatória" usa a coluna `ordem_aleatoria` já existente na view. A ordem escolhida é gravada em `caderno_questoes.ordem` e respeitada em `visualizar_caderno`.
 - **Criação em série:** após o sucesso, o modal permanece aberto com filtros, pasta, quantidade e nome preservados, e o retorno é um toast não bloqueante. A listagem só é recarregada quando o modal é fechado, permitindo gerar vários cadernos sem reconfigurar os filtros.
-- **Layout do modal:** workspace em abas para as 8 categorias de filtro, com listas de rolagem própria e painel de resumo. Acima de 1100 px o resumo fica em coluna fixa à direita; abaixo disso, os filtros mantêm altura limitada e o resumo desce no corpo rolável do modal.
+- **Layout do modal:** workspace em abas para as 9 categorias de filtro, incluindo tag, com listas de rolagem própria e painel de resumo. Acima de 1100 px o resumo fica em coluna fixa à direita; abaixo disso, os filtros mantêm altura limitada e o resumo desce no corpo rolável do modal.
 
 > [!NOTE]
 > **Migration aplicada em 2026-12-10** (versão `20261210140149`):

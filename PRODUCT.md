@@ -36,7 +36,7 @@ Funcionalidades confirmadas (11 blueprints em `rotas/`):
 - **aluno** — dashboard principal e área de estudos (ofensiva/streak, flashcards do dia)
 - **questoes** — resolver, visualizar (lista e individual), gabaritos comentados, discussões
 - **caderno** — cadernos de questões agrupadas sob medida pelo estudante
-- **filtro** — filtros complexos de disciplinas, bancas e anos
+- **filtro** — filtros complexos de disciplinas, bancas, anos e tags de questões (Miscelânea, Jurisprudência/Súmula e Doutrina)
 - **simulado** — criação, resposta, pontuação, ranking, resultado e PDF (prévia navegável; `printToPDF` no desktop, `window.print` no navegador)
 - **edital** — exibição e análise estruturada de editais de concursos
 - **flashcards** — SRS: repetição espaçada, revisões do dia, sessão de estudo com estados vazio/final e avaliação 0–3

@@ -30,7 +30,7 @@ class TestAlunoQuestaoFlask(unittest.TestCase):
         with app.test_request_context(url):
             return render_template_string(
                 '{% import "components/sidebar_filtros.html" as filtros with context %}'
-                '{{ filtros.render_sidebar_filtros([], [], [], [], [], []) }}'
+                '{{ filtros.render_sidebar_filtros([], [], [], [], [], [], tags=["Miscelânea", "Jurisprudência/Súmula", "Doutrina"]) }}'
             )
 
     def test_filtro_status_padrao_todas(self):
@@ -44,6 +44,13 @@ class TestAlunoQuestaoFlask(unittest.TestCase):
         html = self._renderizar_filtro_status('/aluno/questoes?status=nao_respondidas')
         self.assertIn('value="nao_respondidas" selected', html)
         self.assertNotIn('value="todas" selected', html)
+
+    def test_filtro_tag_preserva_valor_da_url(self):
+        html = self._renderizar_filtro_status(
+            '/aluno/questoes?tag=Jurisprud%C3%AAncia%2FS%C3%BAmula'
+        )
+        self.assertIn('name="tag"', html)
+        self.assertIn('value="Jurisprudência/Súmula"', html)
 
     # -------------------------------------------------------------------------
     # Testes de Painel e Dashboards (GET)

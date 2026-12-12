@@ -28,6 +28,32 @@ segurança (`get_advisors` tipo `security`) e o teste correspondente.
 > `eh_dono_do_aluno(...)`). Scripts de teste antigos que leem o token de
 > `eh_app_aluno()` precisam de ajuste antes de reexecutar.
 
+## Tag das questões na view do aluno (aplicada em 2026-12-12)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `questoes_tag_view.sql` | **Aplicada em 2026-12-12 (versão `20261212151404`).** Projeta `questoes.tag` ao final de `view_questoes_completa`, preservando `security_invoker = true`. |
+| `tests/test_caderno.py` | Testa a normalização e o filtro exato da tag na view compartilhada por Questões e Cadernos. |
+
+A migration não altera linhas, políticas RLS, grants nem permissões da view.
+Ela é necessária porque o app consulta `view_questoes_completa`, que antes não
+projetava a nova coluna `questoes.tag`. Depois da atualização, o app aplica
+`.eq("tag", valor)` diretamente na view, evitando carregar listas de IDs ou
+fazer filtros incompletos. O catálogo compartilhado pelo filtro é uma allowlist
+de três valores: `Miscelânea`, `Jurisprudência/Súmula` e `Doutrina`.
+
+### Validação
+
+- A view expõe `tag text` como última coluna e continua com
+  `security_invoker = true`.
+- A consulta pelo Data API com a chave anon e `.eq("tag", "Miscelânea")`
+  funcionou. No momento da aplicação ainda não havia tags preenchidas, então o
+  resultado esperado foi zero questões.
+- Os advisors de segurança e performance não apontaram problemas novos
+  relacionados à migration.
+
 ## Caderno por filtros — ordem, tipo e RPC transacional (aplicada em 2026-12-10)
 
 Arquivos:

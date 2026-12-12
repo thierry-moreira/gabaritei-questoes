@@ -93,6 +93,13 @@
             grupos: ['id']
         },
         {
+            id: 'tag',
+            titulo: 'Tag da questão',
+            icone: 'bi-tag',
+            descricao: 'Filtre pela etiqueta cadastrada no painel administrativo.',
+            grupos: ['tag']
+        },
+        {
             id: 'modalidade',
             titulo: 'Modalidade',
             icone: 'bi-ui-checks',
@@ -124,6 +131,7 @@
         id_cargo: 'orgao',
         ano: 'ano',
         id_questao: 'id',
+        tag: 'tag',
         tipo_questao: 'modalidade',
         status: 'status',
         id_nivel: 'escolaridade'

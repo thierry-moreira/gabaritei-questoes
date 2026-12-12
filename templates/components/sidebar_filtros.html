@@ -6,7 +6,7 @@
   Meus Cadernos — mesma marcação, mesmos names/ids e mesmo estado inicial
   vindo de request.args.
 #}
-{% macro render_filtros_campos(materias, bancas, orgaos, escolaridades, anos) %}
+{% macro render_filtros_campos(materias, bancas, orgaos, escolaridades, anos, tags=[]) %}
 <div class="filtros-campos" data-filtros-campos>
 <div class="row g-4">
     <div class="col-lg-4">
@@ -97,6 +97,16 @@
             <input type="number" name="id_questao" class="form-control form-control-sm" placeholder="Ex: 12345" value="{{ request.args.get('id_questao', '') }}">
         </div>
 
+        <h6 class="filter-section-title" data-filtro-grupo="tag"><i class="bi bi-tag"></i> TAG DA QUESTÃO</h6>
+        <div class="filter-card mb-3">
+            <select name="tag" class="form-select filter-select">
+                <option value="" {% if not request.args.get('tag') %}selected{% endif %}>Todas as tags</option>
+                {% for tag in tags %}
+                <option value="{{ tag }}" {% if request.args.get('tag') == tag %}selected{% endif %}>{{ tag }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
         <h6 class="filter-section-title" data-filtro-grupo="modalidade"><i class="bi bi-command"></i> MODALIDADE</h6>
         <div class="filter-card mb-3">
             <div class="form-check item-filtro">
@@ -144,7 +154,7 @@
 </div>
 {% endmacro %}
 
-{% macro render_sidebar_filtros(materias, bancas, orgaos, escolaridades, anos, filtros_salvos, endpoint='questao.resolver_questoes') %}
+{% macro render_sidebar_filtros(materias, bancas, orgaos, escolaridades, anos, filtros_salvos, endpoint='questao.resolver_questoes', tags=[]) %}
 <div class="accordion mb-4 shadow-sm" id="filtrosAcc">
     <div class="accordion-item border-0 bg-transparent">
         <h2 class="accordion-header">
@@ -156,7 +166,7 @@
             <div class="accordion-body mt-3 rounded-4" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05);">
                 <form method="GET" action="{{ url_for(endpoint) }}" id="formFiltros">
 
-                    {{ render_filtros_campos(materias, bancas, orgaos, escolaridades, anos) }}
+                    {{ render_filtros_campos(materias, bancas, orgaos, escolaridades, anos, tags) }}
 
                     <div class="mt-4 border-top pt-4" id="meusFiltrosSalvos" style="border-color: rgba(255,255,255,0.05) !important;">
                         <h6 class="comment-header-title mb-4">

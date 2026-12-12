@@ -48,6 +48,7 @@
         id_cargo: 'Cargo',
         ano: 'Ano',
         tipo_questao: 'Modalidade',
+        tag: 'Tag da questão',
         id_nivel: 'Escolaridade',
         id_questao: 'ID da questão',
         status: 'Status'
@@ -393,6 +394,9 @@
         var valorId = campoId ? String(campoId.value || '').trim() : '';
         filtros.id_questao = /^\d+$/.test(valorId) ? valorId : '';
 
+        var campoTag = base.querySelector('select[name="tag"]');
+        filtros.tag = campoTag ? String(campoTag.value || '').trim() : '';
+
         var campoTipo = base.querySelector('select[name="id_nivel"]');
         filtros.id_nivel = campoTipo ? String(campoTipo.value || '').trim() : '';
 
@@ -424,6 +428,15 @@
                 valor: String(estado.id_questao),
                 tipo: 'input',
                 texto: String(estado.id_questao)
+            });
+        }
+
+        if (estado.tag) {
+            chips.push({
+                campo: 'tag',
+                valor: String(estado.tag),
+                tipo: 'input',
+                texto: String(estado.tag)
             });
         }
 
@@ -467,6 +480,9 @@
 
         var campoId = base.querySelector('input[name="id_questao"]');
         if (campoId) campoId.value = '';
+
+        var campoTag = base.querySelector('select[name="tag"]');
+        if (campoTag) campoTag.value = '';
 
         var campoNivel = base.querySelector('select[name="id_nivel"]');
         if (campoNivel) campoNivel.value = '';
@@ -517,6 +533,9 @@
         } else if (chip.campo === 'id_questao') {
             var campoId = base.querySelector('input[name="id_questao"]');
             if (campoId) campoId.value = '';
+        } else if (chip.campo === 'tag') {
+            var campoTag = base.querySelector('select[name="tag"]');
+            if (campoTag) campoTag.value = '';
         }
 
         emitir(base);

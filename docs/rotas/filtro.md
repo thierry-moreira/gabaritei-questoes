@@ -1,7 +1,7 @@
 # Documentação Técnica: `rotas/filtro.py` (Filtros Personalizados)
 
 ## Descrição Geral
-O módulo de Filtros permite que os estudantes salvem combinações complexas de parâmetros de busca de questões (matéria, assunto, banca, ano, cargo, escolaridade, etc.) sob uma denominação amigável personalizada. Isso cria cadernos virtuais dinâmicos salvos, agilizando frentes de estudo especializadas sem que o aluno precise reconfigurar todos os seletores a cada nova sessão.
+O módulo de Filtros permite que os estudantes salvem combinações complexas de parâmetros de busca de questões (matéria, assunto, banca, ano, cargo, escolaridade, tag, etc.) sob uma denominação amigável personalizada. A tag escolhida — Miscelânea, Jurisprudência/Súmula ou Doutrina — fica preservada na URL do filtro salvo. Isso cria cadernos virtuais dinâmicos salvos, agilizando frentes de estudo especializadas sem que o aluno precise reconfigurar todos os seletores a cada nova sessão.
 
 ---
 

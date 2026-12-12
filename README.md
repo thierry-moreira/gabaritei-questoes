@@ -30,7 +30,7 @@ Plataforma de estudos para concursos com inteligência artificial — **questõe
 | 🧠 **Flashcards** | Revisão com repetição espaçada (SM-2 customizado), sessão com flip, avaliação 0–3 e estados vazio/final |
 | 🤖 **IA de estudos (BYOK)** | Explicações, resumos e flashcards gerados pela **sua própria chave de API** (OpenAI, Google Gemini ou Anthropic), configurada em Configurações da conta e guardada só no seu dispositivo (cifrada com DPAPI) — explicações geradas ficam salvas no banco (cache global para todos os alunos) e são ancoradas em **legislação curada** quando disponível (RAG leve contra alucinação); problemas nas respostas podem ser reportados pelo botão 🚩 (triagem humana no painel) |
 | 📑 **Editais** | Trilha de estudo por edital, com progresso por tópico e ciclo de revisão |
-| 📚 **Cadernos e filtros** | Coleções de questões salvas e filtros de busca reutilizáveis |
+| 📚 **Cadernos e filtros** | Coleções de questões salvas e filtros de busca reutilizáveis, incluindo tags de questões: Miscelânea, Jurisprudência/Súmula e Doutrina |
 | 📊 **Painel do aluno** | Estatísticas, raio-X por matéria e tópico, curva de esquecimento, calendário de metas e ofensiva (streak no horário de Brasília) |
 | ☁️ **Conta na nuvem** | Login com e-mail e senha (Supabase Auth) — o progresso acompanha o aluno em qualquer máquina, com sessão lembrada entre execuções |
 | 🌗 **Tema claro/escuro** | Preferência salva na conta |

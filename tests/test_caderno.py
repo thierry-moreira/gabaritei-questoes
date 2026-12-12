@@ -12,6 +12,7 @@ os.environ['FLASK_ENV'] = 'development'
 os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-caderno')
 
 from app import app
+from filtros_questoes import aplicar_filtros_questoes, normalizar_filtros
 
 class TestCadernoBlueprint(unittest.TestCase):
 
@@ -931,6 +932,7 @@ class TestCadernoBlueprint(unittest.TestCase):
             }],
             'escolaridades': [{'id_nivel': 3, 'descritivo_nivel': 'Superior'}],
             'anos': ['2024', '2023'],
+            'tags': ['Miscelânea', 'Jurisprudência/Súmula', 'Doutrina'],
         }
 
         response = self.client.get('/aluno/meus_cadernos')
@@ -945,11 +947,29 @@ class TestCadernoBlueprint(unittest.TestCase):
         self.assertIn('id="o1"', html)
         self.assertIn('id="c2"', html)
         self.assertIn('id="ano2024"', html)
+        self.assertIn('name="tag"', html)
+        self.assertIn('value="Jurisprudência/Súmula"', html)
         self.assertIn('criador_caderno.js', html)
 
     # -------------------------------------------------------------------------
     # Testes do criador de cadernos por filtros (contagem + geração)
     # -------------------------------------------------------------------------
+
+    def test_filtro_tag_normaliza_texto_e_aplica_correspondencia_exata(self):
+        """A tag normalizada é enviada como igualdade na view compartilhada."""
+        query_view = MagicMock()
+        query_view.eq.return_value = query_view
+
+        filtros = normalizar_filtros({'tag': '  Jurisprudência/Súmula  '})
+        resultado = aplicar_filtros_questoes(query_view, filtros)
+
+        self.assertEqual(filtros['tag'], 'Jurisprudência/Súmula')
+        self.assertEqual(
+            normalizar_filtros({'tag': 'Tag fora do catálogo'})['tag'],
+            '',
+        )
+        self.assertIs(resultado, query_view)
+        query_view.eq.assert_called_once_with('tag', 'Jurisprudência/Súmula')
 
     @patch('rotas.caderno.supabase')
     @patch('flask_login.utils._get_user')

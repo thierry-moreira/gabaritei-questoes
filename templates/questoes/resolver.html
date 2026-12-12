@@ -29,7 +29,7 @@ Banco de Questões | Gabaritei Questões
 <div class="row justify-content-center mt-3">
     <div class="col-lg-10">
 
-        {{ f.render_sidebar_filtros(materias, bancas, orgaos, escolaridades, anos, filtros_salvos) }}
+        {{ f.render_sidebar_filtros(materias, bancas, orgaos, escolaridades, anos, filtros_salvos, tags=tags) }}
 
         {# Breadcrumbs #}
         <nav aria-label="breadcrumb" class="mb-4">
@@ -62,7 +62,7 @@ Banco de Questões | Gabaritei Questões
                     {% if current_materia %}
                     Filtrando <span class="text-primary">{{ total_encontrado }}</span> questões de <span
                         class="text-primary">{{ current_materia.nome_materia }}</span>.
-                    {% elif request.args.get('id_materia') or request.args.get('id_banca') or request.args.get('ano') %}
+                    {% elif request.args.get('id_materia') or request.args.get('id_banca') or request.args.get('ano') or request.args.get('tag') %}
                     Foram encontradas <span class="text-primary">{{ total_encontrado }}</span> questões para o seu
                     filtro.
                     {% else %}

@@ -35,6 +35,11 @@ STATUS_VALIDOS = (
     "erros",
 )
 TIPOS_QUESTAO_VALIDOS = ("multipla_escolha", "certo_errado")
+TAGS_QUESTOES = (
+    "Miscelânea",
+    "Jurisprudência/Súmula",
+    "Doutrina",
+)
 
 _CAMPOS_LISTA_ID = (
     "id_materia",
@@ -96,6 +101,13 @@ def _ano_valido(valor):
     return texto if len(texto) == 4 and texto.isdigit() else None
 
 
+def _tag_valida(valor):
+    if not isinstance(valor, str):
+        return ""
+    tag = valor.strip()
+    return tag if tag in TAGS_QUESTOES else ""
+
+
 def _lista_normalizada(fonte, nome, normalizador):
     vistos = []
     for bruto in _lista_bruta(fonte, nome):
@@ -110,7 +122,7 @@ def normalizar_filtros(fonte):
 
     Campos inválidos são descartados (nunca vão para o PostgREST e não geram
     500): IDs precisam ser inteiros positivos, anos precisam ter 4 dígitos e
-    `status`/`tipo_questao` passam por allowlist.
+    `status`/`tipo_questao`/`tag` passam por allowlist.
     """
     filtros = {}
     for nome in _CAMPOS_LISTA_ID:
@@ -131,6 +143,7 @@ def normalizar_filtros(fonte):
     filtros["id_questao"] = (
         _id_positivo(_escalar(fonte, "id_questao"), MAX_ID_QUESTAO) or ""
     )
+    filtros["tag"] = _tag_valida(_escalar(fonte, "tag"))
     return filtros
 
 
@@ -170,6 +183,7 @@ def carregar_catalogos_filtros(*, cliente=None, executar=None):
         "orgaos": orgaos,
         "escolaridades": escolaridades,
         "anos": [str(ano) for ano in range(2026, 1999, -1)],
+        "tags": list(TAGS_QUESTOES),
     }
 
 
@@ -254,6 +268,8 @@ def aplicar_filtros_questoes(
         query = query.in_("id_cargo", filtros["id_cargo"])
     if filtros.get("tipo_questao"):
         query = query.in_("tipo_questao", filtros["tipo_questao"])
+    if filtros.get("tag"):
+        query = query.eq("tag", filtros["tag"])
 
     return query
 
@@ -331,6 +347,8 @@ def filtros_ativos(filtros):
     if filtros.get("id_nivel"):
         total += 1
     if filtros.get("id_questao"):
+        total += 1
+    if filtros.get("tag"):
         total += 1
     if filtros.get("status") and filtros["status"] != "todas":
         total += 1

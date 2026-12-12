@@ -28,6 +28,12 @@ function montarDom() {
     document.body.innerHTML = `
         <div class="filtros-campos" data-filtros-campos>
             <input class="check-materia" type="checkbox" name="id_materia" value="1" checked>
+            <select name="tag">
+                <option value="">Todas as tags</option>
+                <option value="Miscelânea">Miscelânea</option>
+                <option value="Jurisprudência/Súmula">Jurisprudência/Súmula</option>
+                <option value="Doutrina">Doutrina</option>
+            </select>
             <div id="list-assuntos"></div>
             <div id="list-orgaos">
                 <div class="item-filtro">
@@ -251,5 +257,44 @@ describe('filtros de órgão e cargo — órgão implica cargos', () => {
         const filtros = window.FiltrosQuestoes.ler(document);
         expect(filtros.id_orgao).toEqual(['28']);
         expect(filtros.id_cargo).toEqual([]);
+    });
+});
+
+describe('filtro de tag da questão', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        window.history.replaceState({}, '', '/');
+        montarDom();
+        carregarModulo();
+    });
+
+    test('lê e descreve a tag como um chip independente', () => {
+        const campoTag = document.querySelector('select[name="tag"]');
+        campoTag.value = 'Jurisprudência/Súmula';
+
+        expect(window.FiltrosQuestoes.ler(document).tag).toBe('Jurisprudência/Súmula');
+        expect(window.FiltrosQuestoes.descrever(document)).toContainEqual(
+            expect.objectContaining({
+                campo: 'tag',
+                valor: 'Jurisprudência/Súmula',
+                texto: 'Jurisprudência/Súmula',
+            })
+        );
+    });
+
+    test('remove e limpa o filtro de tag', () => {
+        const campoTag = document.querySelector('select[name="tag"]');
+        campoTag.value = 'Doutrina';
+
+        const chipTag = window.FiltrosQuestoes
+            .descrever(document)
+            .find(chip => chip.campo === 'tag');
+        window.FiltrosQuestoes.remover(document, chipTag);
+        expect(campoTag.value).toBe('');
+
+        campoTag.value = 'Miscelânea';
+        window.FiltrosQuestoes.limpar(document);
+        expect(campoTag.value).toBe('');
+        expect(window.FiltrosQuestoes.ler(document).tag).toBe('');
     });
 });
