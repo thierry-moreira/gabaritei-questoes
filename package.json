@@ -2,12 +2,11 @@
   "name": "gabaritei-questoes",
   "version": "1.1.0",
   "description": "",
-  "main": "index.js",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "jest --runInBand",
     "build:question-header": "tailwindcss -c ./tailwind.config.js -i ./static/css/tailwind.input.css -o ./static/css/question_header.css --minify",
     "watch:question-header": "tailwindcss -c ./tailwind.config.js -i ./static/css/tailwind.input.css -o ./static/css/question_header.css --watch"
   },

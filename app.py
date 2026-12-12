@@ -194,7 +194,6 @@ csp = {
         '\'self\'',
         '\'unsafe-inline\'',
         'https://cdn.jsdelivr.net',
-        'https://cdn.ckeditor.com',
     ],
     'style-src': [
         '\'self\'',
@@ -207,16 +206,13 @@ csp = {
         'data:',
         'blob:',
         'https://cdn.jsdelivr.net',
-        'https://illustrations.popsy.co',
         'https://*.supabase.co',
     ],
     'font-src': ['\'self\'', 'data:', 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com'],
     'connect-src': [
         '\'self\'',
-        'https://api.openai.com',
         'https://cdn.jsdelivr.net',
         'https://*.supabase.co',
-        'https://cdn.ckeditor.com',
     ],
     'frame-src': [
         '\'self\'',

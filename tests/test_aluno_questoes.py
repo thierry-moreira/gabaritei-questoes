@@ -2,7 +2,7 @@ import os
 import sys
 import unittest
 from datetime import datetime, timedelta
-from unittest.mock import patch, MagicMock, call
+from unittest.mock import patch, MagicMock
 from flask import render_template_string
 from flask_limiter.util import get_qualified_name
 from postgrest import ReturnMethod

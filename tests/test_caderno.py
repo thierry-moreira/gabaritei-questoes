@@ -1,7 +1,6 @@
 import os
 import sys
 import unittest
-import json
 from unittest.mock import patch, MagicMock, call
 
 # Adiciona o diretório raiz ao sys.path para garantir que as importações funcionem

@@ -63,34 +63,6 @@
     background: rgba(30, 41, 59, 0.4);
 }
 
-/* --- PROGRESSO PREMIUM --- */
-.premium-progress-container {
-    margin: 1rem 0;
-}
-
-.premium-progress-label {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.8rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-    color: var(--texto-principal);
-}
-
-.premium-progress-bar-wrapper {
-    height: 10px;
-    background: rgba(var(--bs-body-color-rgb), 0.05);
-    border-radius: 20px;
-    overflow: hidden;
-}
-
-.premium-progress-fill {
-    height: 100%;
-    border-radius: 20px;
-    width: calc(var(--progress, 0) * 1%);
-    transition: width 1s ease-in-out;
-}
-
 /* --- BOTÕES DE FERRAMENTA (TOOL ICONS) --- */
 .premium-tool-group {
     display: flex;

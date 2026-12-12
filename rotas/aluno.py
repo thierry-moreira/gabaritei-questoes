@@ -263,8 +263,7 @@ def dashboard_detalhado():
                 dt_str = h['criado_em'].replace('Z', '+00:00')
                 dt_utc = datetime.fromisoformat(dt_str)
                 if dt_utc.tzinfo is None:
-                    from datetime import timezone as dt_tz
-                    dt_utc = dt_utc.replace(tzinfo=dt_tz.utc)
+                    dt_utc = dt_utc.replace(tzinfo=timezone.utc)
                 dt_br = dt_utc.astimezone(fuso_br)
             except Exception:
                 dt_br = agora_br
@@ -370,8 +369,7 @@ def dashboard_detalhado():
             try:
                 dt_utc = datetime.fromisoformat(h['criado_em'].replace('Z', '+00:00'))
                 if dt_utc.tzinfo is None:
-                    from datetime import timezone as dt_tz
-                    dt_utc = dt_utc.replace(tzinfo=dt_tz.utc)
+                    dt_utc = dt_utc.replace(tzinfo=timezone.utc)
                 dt_br = dt_utc.astimezone(fuso_br)
                 if dt_br >= primeiro_dia_mes:
                     dia_iso = dt_br.strftime('%Y-%m-%d')

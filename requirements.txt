@@ -10,5 +10,4 @@ postgrest
 openai
 typing-extensions
 requests
-pillow
 Flask-Compress

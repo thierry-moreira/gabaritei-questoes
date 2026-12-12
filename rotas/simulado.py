@@ -416,7 +416,6 @@ def baixar_pdf_simulado(id_simulado):
             lista_alts = alts_por_questao.get(q['id_questao'], []) # type: ignore
             q['alternativas_questao'] = sorted(lista_alts, key=lambda x: x.get('letra', '')) # type: ignore
             
-            letra_certa = None
             letra_certa = q.get('gabarito') or q.get('alternativa_correta') or q.get('resposta') or q.get('resposta_correta') # type: ignore
             
             if not letra_certa:

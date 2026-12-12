@@ -162,7 +162,6 @@ def _avancar_ciclo_edital(id_edital, marcar_concluido=False):
     if not progresso:
         return False, "Erro ao carregar progresso.", None
 
-    id_mat_atual = progresso['materia_atual_id']
     id_top_atual = progresso['topico_atual_id']
     historico_topicos = progresso.get('historico_topicos') or []
 
@@ -443,7 +442,7 @@ def estudar_edital(id_edital):
         if pool_questoes:
             questao = random.choice(pool_questoes)
         else:
-            success, msg, nova_meta = _avancar_ciclo_edital(id_edital, marcar_concluido=True)
+            success = _avancar_ciclo_edital(id_edital, marcar_concluido=True)[0]
             if success:
                 flash("Todas as questões inéditas deste tópico foram concluídas. Avançando...", "info")
             return redirect(f'/aluno/editais/estudar/{id_edital}')
@@ -580,7 +579,7 @@ def responder_edital():
 @aluno_required
 def pular_topico_edital(id_edital):
     try:
-        success, msg, _ = _avancar_ciclo_edital(id_edital, marcar_concluido=True)
+        success = _avancar_ciclo_edital(id_edital, marcar_concluido=True)[0]
 
         if success:
             flash("Tópico pulado! O sistema avançou para o próximo assunto do seu Edital.", "info")

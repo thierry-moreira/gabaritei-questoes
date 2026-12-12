@@ -2,7 +2,6 @@ import os
 import sys
 import tempfile
 import unittest
-import json
 from unittest.mock import patch, MagicMock
 
 # Adiciona o diretório raiz ao sys.path para garantir que as importações funcionem corretamente
@@ -124,7 +123,7 @@ class TestIAChatBlueprint(unittest.TestCase):
         dados = response.get_json()
         self.assertIn("constituição brasileira", dados.get('explicacao', ''))
         
-        # Garante que limpou o caractere '>' conforme regra sanitizar_latex/back-end safety
+        # Garante que limpou o caractere '>' conforme a regra de segurança do backend
         self.assertNotIn("> ", dados.get('explicacao', ''))
         mock_chamar_ia.assert_called_once()
 
