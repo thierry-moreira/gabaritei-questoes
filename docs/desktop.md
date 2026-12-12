@@ -16,7 +16,7 @@ desktop/main.js (shell Electron)
 
 ## Segurança do bundle
 - A `SUPABASE_ANON_KEY` é **pública por design** e embutida no `main.js` — protegida pelas policies RLS (`rls_policies_aluno` + `security_hardening_p1`). A **service_role jamais entra no bundle**: o app do aluno importa exclusivamente `banco_dados_aluno.py`.
-- O `APP_TOKEN` (header legado `x-app-token`, não mais exigido pelas policies após a migration `secure_global_writes`) fica em `desktop/token.local.js` (gitignored; template em `desktop/token.example.js`) e é injetado no env do processo spawnado — nunca no git. Ele é inócuo no estado atual do banco e pode ser removido do pipeline numa limpeza futura.
+- O app não distribui nenhum segredo de autenticação além da ANON key pública: a autorização usa o JWT do aluno e as policies RLS. Não existe `APP_TOKEN`, `x-app-token` ou `token.local.js` no pipeline.
 - As credenciais chegam ao backend via **variáveis de ambiente do processo spawnado** (não via `.env` no pacote) — `load_dotenv()` não sobrescreve variáveis existentes, então o que o shell passa vence.
 - `FLASK_SECRET_KEY` é persistente (`userData/secret.key`, gerada 1x na primeira execução): a sessão Flask sobrevive entre execuções — necessária porque o login do Auth é lembrado via refresh token. Não há segredo estático no binário (a chave nasce na máquina do usuário).
 - A janela roda com `contextIsolation: true`, `sandbox: true` e `nodeIntegration: false`. A única ponte com o renderer é `preload.js`, que expõe via `contextBridge` apenas `electronAPI.printToPDF()` e `electronAPI.isElectron`.
@@ -29,6 +29,22 @@ npm start          # spawna o Flask do venv e abre a janela
 ```
 Requisitos: Python 3.15+, venv do repo ativo em `../venv` (o shell usa `venv/Scripts/python.exe` direto).
 
+### Observação do endpoint legado `/api/responder`
+
+Durante a depreciação de `POST /api/responder`, o Flask grava cada chamada em `endpoints_legados.log`, no mesmo diretório local usado pelo `banco_local.py`:
+
+- **Electron**: `GABARITEI_LOCAL_DIR` (`app.getPath('userData')`);
+- **desenvolvimento no Windows**: `%APPDATA%\Gabaritei Aluno`;
+- **outros sistemas**: `~/.gabaritei`.
+
+Cada linha é um JSON com apenas `timestamp` UTC, `rota` e `status`. Não são registrados payload, resposta, usuário ou identificadores de questões. O arquivo é rotacionado em 1 MB, com três backups. Para acompanhar no Windows em desenvolvimento:
+
+```powershell
+Get-Content "$env:APPDATA\Gabaritei Aluno\endpoints_legados.log" -Wait
+```
+
+Se não houver chamadas durante o período de observação de 7–30 dias, a rota e seus helpers poderão ser removidos sem migration ou alteração no banco.
+
 ## Build (pipeline único: `desktop\build.ps1`)
 
 ```powershell
@@ -37,10 +53,8 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 
 Fases (idempotentes):
 
-1. **Runtime GTK portátil (legado)** — baixa o *GTK-for-Windows-Runtime-Installer* (tschoonj, LGPL, 47 MB) para `build_gtk/runtime` (gitignored). O fluxo de PDF atual **não usa WeasyPrint/GTK**; a etapa permanece no script apenas como herança de builds anteriores;
-2. **Backend — PyInstaller** de `app.py` → `dist_backend/GabariteiAluno/GabariteiAluno.exe` (+ `_internal/`), com `templates/` e `static/` via `--add-data`. O exe mantém o console de propósito: o shell o spawna com `windowsHide` (nenhuma janela aparece) e captura os logs do Flask pelos pipes — com `--noconsole` o `sys.stdout` seria `None` e os `print()` das rotas estourariam. O `.env` não entra no bundle — as credenciais chegam pelas variáveis de ambiente do shell;
-3. **GTK dentro do bundle (legado)** — copia `bin/` (80 DLLs) + `etc/fonts` para `dist_backend/GabariteiAluno/gtk/`, embora o backend atual não carregue esse runtime;
-4. **Instalador — electron-builder NSIS** → `desktop/dist/Gabaritei.exe` (+ `win-unpacked/` portátil). O `extraResources` leva o backend inteiro (com o GTK legado) para `resources/backend/`, e o `token.local.js` entra no `app.asar` por design — o `main.js` o requer em runtime para injetar o `APP_TOKEN` no env do backend.
+1. **Backend — PyInstaller** de `app.py` → `dist_backend/GabariteiAluno/GabariteiAluno.exe` (+ `_internal/`), com `templates/` e `static/` via `--add-data`. O exe mantém o console de propósito: o shell o spawna com `windowsHide` (nenhuma janela aparece) e captura os logs do Flask pelos pipes — com `--noconsole` o `sys.stdout` seria `None` e os `print()` das rotas estourariam. O `.env` não entra no bundle — as credenciais chegam pelas variáveis de ambiente do shell;
+2. **Instalador — electron-builder NSIS** → `desktop/dist/Gabaritei.exe` (+ `win-unpacked/` portátil). O `extraResources` leva o backend inteiro para `resources/backend/`, e o `app.asar` contém somente `main.js` e `preload.js`. O PDF usa o Chromium do Electron, sem WeasyPrint ou runtime GTK.
 
 > [!IMPORTANT]
 > **Python 3.15 + ABI `abi3t`:** o `build.ps1` copia `python3t.dll` de `<base>\abi3t-compat\` para `_internal/` via `--add-binary`. Extensões compiladas para a ABI estável `abi3t` (como `cryptography/hazmat/bindings/_rust.pyd`) dependem dessa DLL; sem ela o backend PyInstaller falha no import (`ImportError: DLL load failed while importing _rust`) e o shell fica sem servidor — a janela nunca abre.

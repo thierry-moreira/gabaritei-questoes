@@ -211,8 +211,6 @@ def calcular_ofensiva_usuario(user_id):
 def slugify(text):
     if not text:
         return ""
-    import unicodedata
-    import re
     text = unicodedata.normalize('NFD', text).encode('ascii', 'ignore').decode('utf-8')
     text = text.lower()
     text = re.sub(r'[^a-z0-9]+', '-', text).strip('-')

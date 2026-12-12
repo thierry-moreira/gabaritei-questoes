@@ -21,12 +21,10 @@ Depois de aplicar uma migration que mexa em RLS/grants, rode os advisors de
 segurança (`get_advisors` tipo `security`) e o teste correspondente.
 
 > **Nota (2026-11):** a migration `secure_global_writes` removeu
-> `public.eh_app_aluno()` e o requisito do header `x-app-token`. As seções
-> históricas abaixo (F-03/F-04 e a policy de `usuarios`) ainda mencionam o
-> token porque descrevem o estado da época; nas policies atuais a escrita do
-> aluno exige apenas a identidade do dono (`auth.uid() = auth_id` /
-> `eh_dono_do_aluno(...)`). Scripts de teste antigos que leem o token de
-> `eh_app_aluno()` precisam de ajuste antes de reexecutar.
+> `public.eh_app_aluno()` e o requisito do header `x-app-token`. As policies
+> atuais exigem apenas a identidade do dono (`auth.uid() = auth_id` /
+> `eh_dono_do_aluno(...)`). As migrations e os testes SQL deste diretório já
+> foram atualizados para esse modelo e não dependem mais do token.
 
 ## Tag das questões na view do aluno (aplicada em 2026-12-12)
 
@@ -352,7 +350,7 @@ Arquivos:
 | Arquivo | Papel |
 |---|---|
 | `usuarios_update_policy_consolidada.sql` | Migration aplicada em produção (versão `20261109171733`). Substitui `anon_atualiza_dados_aluno` + `relink_perfil_legado` por uma única policy `usuarios_update_proprio_ou_relink` em `public.usuarios`. |
-| `test_usuarios_update_consolidada.sql` | Teste transacional (rollback): relink por e-mail, isolamento entre alunos, bloqueio sem `x-app-token`/`anon` e contagem de policies. 10 asserções. |
+| `test_usuarios_update_consolidada.sql` | Teste transacional (rollback): relink por e-mail, isolamento entre alunos, bloqueio como `anon` e contagem de policies. 9 asserções. |
 
 ### O que a migration garante
 
@@ -381,7 +379,7 @@ Arquivos:
 2. Resultado esperado:
 
 ```json
-{ "passou": true, "total": 10, "falhas": 0, "resultados": [ ... ] }
+{ "passou": true, "total": 9, "falhas": 0, "resultados": [ ... ] }
 ```
 
 O script cria dois perfis legados e um aluno com `auth_id`, adota apenas a
@@ -456,8 +454,7 @@ Arquivos:
 { "passou": true, "total": 12, "falhas": 0, "resultados": [ ... ] }
 ```
 
-O token de `eh_app_aluno()` é lido em runtime de `pg_get_functiondef` para o
-teste autenticado não gravar o segredo no repositório.
+O teste usa o JWT do aluno e não depende de nenhum segredo de app.
 
 ## F-04 — Resultado de simulado só em simulado público ou do próprio aluno
 
@@ -482,7 +479,7 @@ Arquivos:
   da RPC `ranking_simulado`. O não-dono não chega a carregar questões,
   gabarito, resultados nem ranking.
 - **Banco:** as policies de INSERT/UPDATE de `simulados_resultados` agora
-  exigem `eh_app_aluno() AND eh_dono_do_aluno(id_usuario)` **e** que
+  exigem `eh_dono_do_aluno(id_usuario)` **e** que
   `id_simulado` exista em `view_simulados_publicos` (público) **ou** em
   `simulados` com `eh_dono_do_aluno(id_criador)` (privado do próprio aluno).
   Um INSERT/UPDATE cross-tenant via PostgREST/JWT falha com `42501`, mesmo
@@ -517,10 +514,8 @@ Arquivos:
 ```
 
 O teste cria dois alunos e dois simulados privados (um por aluno) mais um
-público, exercita INSERT/UPDATE como `authenticated` com JWT + `x-app-token`,
-consulta o ranking dos dois lados e termina com `ROLLBACK` — nada fica no
-banco. O token de `eh_app_aluno()` é lido em runtime de
-`pg_get_functiondef`, como no F-03.
+público, exercita INSERT/UPDATE como `authenticated` com JWT do aluno e
+consulta o ranking dos dois lados. Termina com `ROLLBACK` — nada fica no banco.
 
 ## F-11 — XSS armazenado em comentários (username e texto)
 

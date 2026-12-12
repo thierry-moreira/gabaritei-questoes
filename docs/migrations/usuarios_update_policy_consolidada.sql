@@ -13,9 +13,8 @@
 -- então basta uma policy com o USING em OR.
 --
 -- Segurança preservada:
---   * o UPDATE continua exigindo o header x-app-token (eh_app_aluno());
---   * só o próprio perfil ou uma linha legada de MESMO e-mail confirmado é
---     visível para atualização;
+--   * o UPDATE exige a identidade do dono ou uma linha legada de MESMO e-mail
+--     confirmado pelo JWT;
 --   * o resultado do UPDATE continua obrigatoriamente vinculado ao auth.uid(),
 --     então ninguém adota a linha para outro usuário nem troca o auth_id para
 --     terceiros;
@@ -33,8 +32,7 @@ create policy usuarios_update_proprio_ou_relink on public.usuarios
 for update
 to anon, authenticated
 using (
-    eh_app_aluno()
-    and (
+    (
         (select auth.uid()) = auth_id
         or (
             auth_id is null
@@ -43,8 +41,7 @@ using (
     )
 )
 with check (
-    eh_app_aluno()
-    and (select auth.uid()) = auth_id
+    (select auth.uid()) = auth_id
 );
 
 comment on policy usuarios_update_proprio_ou_relink on public.usuarios is

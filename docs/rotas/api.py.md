@@ -62,23 +62,7 @@ Este é o endpoint mais crítico do módulo, projetado especificamente para alim
 
 ---
 
-### 3. Carregamento de Subtópicos por Tópico
-*   **Rota**: `/api/subtopicos/<int:id_topico>`
-*   **Método**: `GET`
-*   **Segurança**: Rate limit de **60 requisições por minuto**.
-*   **Lógica**: Retorna a lista plana de subtópicos vinculados ao tópico pai.
-
----
-
-### 4. Filtro Dinâmico de Cargos por Órgão
-*   **Rota**: `/api/cargos/<int:id_orgao>`
-*   **Método**: `GET`
-*   **Segurança**: Rate limit de **60 requisições por minuto**.
-*   **Lógica**: Utilizado para atualizar dinamicamente o seletor de Cargos do frontend quando o aluno seleciona um Órgão/Instituição específico. Retorna os campos `id_cargo` e `nome_cargo` ordenados alfabeticamente.
-
----
-
-### 5. Persistência de Preferências Estéticas
+### 3. Persistência de Preferências Estéticas
 *   **Rota**: `/api/usuario/preferencias`
 *   **Método**: `POST`
 *   **Segurança**: Exige usuário autenticado (`@aluno_required`).

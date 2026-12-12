@@ -1,9 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+import json
 import os
 import sys
 import time
 
 from typing import Any
+from logging.handlers import RotatingFileHandler
 from postgrest import CountMethod
 
 # Garante que sys.stdout e sys.stderr nao quebrem com emojis no console Cp1252 do Windows
@@ -35,6 +37,7 @@ mimetypes.add_type('text/css', '.css')
 mimetypes.add_type('application/javascript', '.js')
 
 from banco_dados_aluno import supabase
+from banco_local import diretorio_local
 from modelos import User
 from extensoes import login_manager, limiter, csrf
 from utils import calcular_ofensiva_usuario
@@ -55,7 +58,6 @@ load_dotenv()
 
 app = Flask(__name__)
 # Desativa o Rate Limiter em testes unitarios para evitar erros 429 involuntarios
-import sys
 if any('unittest' in arg for arg in sys.argv) or app.config.get('TESTING') or app.testing:
     app.config['RATELIMIT_ENABLED'] = False
 
@@ -63,7 +65,6 @@ Compress(app)
 
 _secret_key = os.getenv("FLASK_SECRET_KEY")
 if not _secret_key:
-    import sys
     logger.error("❌ ERRO CRÍTICO DE SEGURANÇA: FLASK_SECRET_KEY não configurada no arquivo .env!")
     sys.exit(1)
 
@@ -85,6 +86,52 @@ app.config.update(
 # abertura. 10 anos = sem limite prático; o Flask renova a expiração a cada
 # request (SESSION_REFRESH_EACH_REQUEST). Deslogar = botão "Sair" (/logout).
 app.permanent_session_lifetime = timedelta(days=3650)
+
+_legacy_logger = logging.getLogger('gabaritei.endpoint_legado')
+_legacy_logger.setLevel(logging.INFO)
+
+
+def _configurar_log_endpoint_legado():
+    """Configura o arquivo somente na primeira chamada do endpoint legado."""
+    if getattr(_legacy_logger, '_gabaritei_configurado', False):
+        return
+    _legacy_logger._gabaritei_configurado = True
+    try:
+        arquivo = diretorio_local() / 'endpoints_legados.log'
+        handler = RotatingFileHandler(
+            arquivo,
+            maxBytes=1024 * 1024,
+            backupCount=3,
+            encoding='utf-8',
+            delay=True,
+        )
+    except OSError as e:
+        _legacy_logger.propagate = True
+        logger.warning(f"⚠️ Não foi possível configurar o log de endpoints legados: {e}")
+        return
+
+    handler.setFormatter(logging.Formatter('%(message)s'))
+    _legacy_logger.addHandler(handler)
+    _legacy_logger.propagate = False
+
+
+@app.after_request
+def registrar_depreciacao_resposta(response):
+    """Marca e mede o uso do endpoint legado, sem registrar dados do aluno."""
+    if request.path != '/api/responder':
+        return response
+
+    response.headers['Deprecation'] = 'true'
+    # Os testes só gravam quando optam explicitamente por um diretório isolado.
+    if not app.config.get('TESTING') or app.config.get('LOG_LEGACY_REQUESTS'):
+        _configurar_log_endpoint_legado()
+        _legacy_logger.info(json.dumps({
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'rota': request.path,
+            'status': response.status_code,
+        }, ensure_ascii=False, separators=(',', ':')))
+    return response
+
 
 @app.after_request
 def compress(response):

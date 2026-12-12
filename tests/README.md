@@ -113,9 +113,9 @@ Valida as rotas de atualização de informações cadastrais do aluno, redefini�
 ### 8. APIs Dinâmicas do Sistema (`test_api.py`)
 Valida os endpoints secundários que fornecem dados estruturados JSON e salvam preferências do usuário em tempo de execução.
 - **Fluxos testados:**
-  - `/api/cargos/<id_orgao>` (listagem ordenada de cargos com base no órgão público selecionado).
   - `/api/get_assuntos_cascata` (geração de estrutura hierárquica em árvore correlacionando matérias a tópicos e subtópicos associados; leitura pública — funciona sem sessão Flask válida).
-  - `/api/topicos/<id_materia>` e `/api/subtopicos/<id_topico>` (listagem individual de taxonomia).
+  - `/api/topicos/<id_materia>` (listagem individual de tópicos por matéria).
+  - Rotas legadas `/api/cargos/<id_orgao>` e `/api/subtopicos/<id_topico>` removidas e retornando `404`.
   - `/api/usuario/preferencias` (validação e salvamento de tema visual dark/light no banco).
 - **Mocks importantes:**
   - Simulação de retornos encadeados de tópicos e subtópicos via `safe_execute`.

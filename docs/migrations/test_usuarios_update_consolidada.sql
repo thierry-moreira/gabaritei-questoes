@@ -4,17 +4,17 @@
 -- O que este script faz:
 --   1. Cria, DENTRO DE UMA TRANSAÇÃO, dois perfis legados (auth_id NULL,
 --      e-mails diferentes) e um aluno B com auth_id.
---   2. Como aluno A (JWT com o e-mail de um dos legados + x-app-token),
---      confere que o UPDATE adota SOMENTE a linha legada de mesmo e-mail,
---      não toca na linha de B e não troca o auth_id para terceiros.
+--   2. Como aluno A (JWT com o e-mail de um dos legados), confere que o
+--      UPDATE adota SOMENTE a linha legada de mesmo e-mail, não toca na linha
+--      de B e não troca o auth_id para terceiros.
 --   3. Confere que a atualização do próprio perfil continua permitida e que
---      sem x-app-token ou como anon o UPDATE é bloqueado.
+--      como anon o UPDATE é bloqueado.
 --   4. Verifica que existe apenas UMA policy permissiva de UPDATE para
 --      `authenticated` (lint 0006 zerado).
 --   5. Termina com ROLLBACK: nenhum dado de teste fica no banco.
 --
 -- Como rodar: cole no SQL Editor do Supabase ou execute via MCP
--- (`execute_sql`). Resultado esperado: passou = true e total = 10.
+-- (`execute_sql`). Resultado esperado: passou = true e total = 9.
 -- ============================================================================
 
 begin;
@@ -101,7 +101,7 @@ insert into _upd_resultados values
     ) then 1 else 0 end);
 
 -- ---------------------------------------------------------------------------
--- ALUNO A: JWT do e-mail legado (em MAIÚSCULAS para testar lower()) + token
+-- ALUNO A: JWT do e-mail legado (em MAIÚSCULAS para testar lower())
 -- ---------------------------------------------------------------------------
 select set_config('request.jwt.claim.sub', current_setting('upd.a_auth'), true);
 select set_config(
@@ -110,17 +110,6 @@ select set_config(
         'sub', current_setting('upd.a_auth'),
         'role', 'authenticated',
         'email', upper(current_setting('upd.l_email'))
-    )::text,
-    true
-);
-select set_config(
-    'request.headers',
-    json_build_object(
-        'x-app-token',
-        (regexp_match(
-            pg_get_functiondef('public.eh_app_aluno()'::regprocedure),
-            '''([0-9a-f]{64})'''
-        ))[1]
     )::text,
     true
 );
@@ -175,23 +164,6 @@ begin
     insert into _upd_resultados values (
         'A_nao_troca_auth_id_para_terceiro',
         case when v_erro = '42501' then 1 else 0 end
-    );
-end $$;
-
--- Sem o header x-app-token, eh_app_aluno() bloqueia o UPDATE.
-select set_config('request.headers', '{}', true);
-
-do $$
-declare
-    v_linhas int;
-begin
-    update public.usuarios
-    set tema = 'x'
-    where id = current_setting('upd.l_id')::int;
-    get diagnostics v_linhas = row_count;
-    insert into _upd_resultados values (
-        'sem_app_token_bloqueia',
-        case when v_linhas = 0 then 1 else 0 end
     );
 end $$;
 
@@ -250,7 +222,6 @@ insert into _upd_esperado values
     ('A_atualiza_perfil_proprio', 1),
     ('A_nao_atualiza_B', 0),
     ('A_nao_troca_auth_id_para_terceiro', 1),
-    ('sem_app_token_bloqueia', 1),
     ('anon_bloqueado', 1),
     ('L_vinculado_a_A', 1),
     ('L2_permanece_sem_vinculo', 1);

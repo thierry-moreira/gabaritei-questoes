@@ -321,23 +321,6 @@ function carregarComentarios(idQuestao, pagina = 1, anexar = false) {
         });
 }
 
-// 3. Função para expandir/minimizar texto de apoio
-function toggleTextoBtn(id) {
-    setTimeout(() => {
-        const el = document.getElementById(`txt${id}`);
-        const btnText = document.getElementById(`text-btn-${id}`);
-        const btnIcon = document.getElementById(`icon-btn-${id}`);
-
-        if (el && el.classList.contains('show')) {
-            btnText.innerText = 'Minimizar';
-            btnIcon.classList.replace('bi-chevron-down', 'bi-chevron-up');
-        } else if (el) {
-            btnText.innerText = 'Expandir';
-            btnIcon.classList.replace('bi-chevron-up', 'bi-chevron-down');
-        }
-    }, 350);
-}
-
 // 4. Inicialização global (Tesoura e Listeners)
 function initQuestoes() {
     // Tesoura de Eliminação

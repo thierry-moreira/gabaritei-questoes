@@ -21,26 +21,11 @@ class TestAPIBlueprint(unittest.TestCase):
         app.config['WTF_CSRF_ENABLED'] = False
         self.client = app.test_client()
 
-    # -------------------------------------------------------------------------
-    # Testes de Cargos por Órgão (/api/cargos/<id>)
-    # -------------------------------------------------------------------------
-
-    @patch('rotas.api.supabase')
-    def test_api_cargos_por_orgao_sucesso(self, mock_supabase):
-        """Garante que retorne os cargos ordenados correspondentes àquele órgão."""
-        mock_response = MagicMock()
-        mock_response.data = [
-            {"id_cargo": 1, "nome_cargo": "Analista Judiciário"},
-            {"id_cargo": 2, "nome_cargo": "Técnico Judiciário"}
-        ]
-        mock_supabase.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = mock_response
-
-        response = self.client.get('/api/cargos/10')
-        self.assertEqual(response.status_code, 200)
-        
-        dados = response.get_json()
-        self.assertEqual(len(dados), 2)
-        self.assertEqual(dados[0]["nome_cargo"], "Analista Judiciário")
+    def test_endpoints_legados_de_taxonomia_removidos(self):
+        for caminho in ('/api/cargos/10', '/api/subtopicos/1'):
+            with self.subTest(caminho=caminho):
+                response = self.client.get(caminho)
+                self.assertEqual(response.status_code, 404)
 
     # -------------------------------------------------------------------------
     # Testes de Tópicos e Subtópicos em Cascata (/api/get_assuntos_cascata)
@@ -129,17 +114,6 @@ class TestAPIBlueprint(unittest.TestCase):
         response = self.client.get('/api/topicos/1')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()[0]["nome_topico"], "Princípio da Legalidade")
-
-    @patch('rotas.api.safe_execute')
-    def test_api_subtopicos_por_topico(self, mock_safe_execute):
-        """Valida a listagem de subtópicos filtrados por tópico."""
-        mock_res = MagicMock()
-        mock_res.data = [{"id_subtopico": 5, "nome_subtopico": "Legalidade Estrita"}]
-        mock_safe_execute.return_value = mock_res
-
-        response = self.client.get('/api/subtopicos/1')
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()[0]["nome_subtopico"], "Legalidade Estrita")
 
     # -------------------------------------------------------------------------
     # Testes de Salvamento de Preferências (/api/usuario/preferencias)

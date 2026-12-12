@@ -31,8 +31,7 @@ create policy anon_le_dados_aluno on public.usuarios
     using (
         (select auth.uid()) = auth_id
         or (
-            public.eh_app_aluno()
-            and auth_id is null
+            auth_id is null
             and lower(email) = lower((select auth.jwt()) ->> 'email')
         )
     );
@@ -126,8 +125,8 @@ create policy anon_le_dados_aluno on public.editais_progresso
 -- ----------------------------------------------------------------------------
 -- 2. Defesa em profundidade nos grants
 --    RLS não se aplica a TRUNCATE; nenhum cliente do app precisa dele.
---    Escrita do app sempre sai com JWT (papel authenticated) + x-app-token;
---    o papel anon não precisa de INSERT/UPDATE/DELETE nas tabelas privadas.
+--    Escrita do app sempre sai com JWT (papel authenticated); o papel anon
+--    não precisa de INSERT/UPDATE/DELETE nas tabelas privadas.
 --    O SELECT de anon é mantido para preservar o comportamento do
 --    load_user (200 com 0 linhas em vez de permission denied) — quem barra
 --    as linhas é a policy owner-only acima.

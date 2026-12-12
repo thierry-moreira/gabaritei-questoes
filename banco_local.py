@@ -32,8 +32,8 @@ _PREFIXO_DPAPI = "v1:dpapi:"
 _PREFIXO_PLAIN = "v1:plain:"
 
 
-def _caminho_banco() -> Path:
-    """Diretório do banco local: env do Electron (userData) → AppData → home."""
+def diretorio_local() -> Path:
+    """Diretório local do app: env do Electron (userData) → AppData → home."""
     env_dir = os.getenv("GABARITEI_LOCAL_DIR")
     if env_dir:
         base = Path(env_dir)
@@ -43,7 +43,12 @@ def _caminho_banco() -> Path:
     else:
         base = Path.home() / ".gabaritei"
     base.mkdir(parents=True, exist_ok=True)
-    return base / "config_local.db"
+    return base
+
+
+def _caminho_banco() -> Path:
+    """Caminho do banco local de configurações sensíveis."""
+    return diretorio_local() / "config_local.db"
 
 
 def _conectar() -> sqlite3.Connection:

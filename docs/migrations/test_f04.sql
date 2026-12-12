@@ -4,7 +4,7 @@
 --
 -- Cria dois alunos (A e B) e dois simulados para cada (um público e um
 -- privado), dentro de uma transação revertida no final. Verifica, como
--- `authenticated` (JWT + x-app-token):
+-- `authenticated` (JWT do aluno):
 --   * A grava resultado no próprio simulado privado;
 --   * B grava resultado no próprio simulado privado;
 --   * B NÃO grava resultado no simulado privado de A (42501);
@@ -87,28 +87,10 @@ declare
     v_a_pub uuid := current_setting('f04.a_pub')::uuid;
     v_a_priv uuid := current_setting('f04.a_priv')::uuid;
     v_b_priv uuid := current_setting('f04.b_priv')::uuid;
-    v_token text;
     v_erro text;
     v_linhas int;
     v_qtd bigint;
 begin
-    -- O token de app vive dentro de public.eh_app_aluno(); é lido em runtime
-    -- para o teste não gravar o segredo no repositório.
-    select (regexp_match(
-        pg_get_functiondef('public.eh_app_aluno()'::regprocedure),
-        '''([0-9a-f]{64})'''
-    ))[1] into v_token;
-
-    if v_token is null then
-        raise exception 'test_f04: não foi possível ler o token de eh_app_aluno()';
-    end if;
-
-    perform set_config(
-        'request.headers',
-        json_build_object('x-app-token', v_token)::text,
-        true
-    );
-
     -- -----------------------------------------------------------------------
     -- A: INSERT no próprio simulado privado (permitido)
     -- -----------------------------------------------------------------------

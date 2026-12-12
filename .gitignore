@@ -23,16 +23,16 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Token de app do shell Electron (segredo local - copie de token.example.js)
-desktop/token.local.js
-
 # Electron / build desktop
 desktop/dist/
 desktop/node_modules/
 dist_backend/
 build_backend/
-build_gtk/
 GabariteiAluno.spec
+
+# Builds legados (nao utilizados pelo pipeline atual)
+/build/
+/dist/
 
 # Coverage
 coverage

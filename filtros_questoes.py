@@ -337,19 +337,3 @@ def selecionar_ids_questoes(
         for linha in linhas
         if isinstance(linha, dict) and linha.get("id_questao") is not None
     ]
-
-
-def filtros_ativos(filtros):
-    """Quantidade de filtros efetivos (útil em log/telemetria e testes)."""
-    total = 0
-    for nome in _CAMPOS_LISTA_ID + ("ano", "tipo_questao"):
-        total += len(filtros.get(nome) or [])
-    if filtros.get("id_nivel"):
-        total += 1
-    if filtros.get("id_questao"):
-        total += 1
-    if filtros.get("tag"):
-        total += 1
-    if filtros.get("status") and filtros["status"] != "todas":
-        total += 1
-    return total

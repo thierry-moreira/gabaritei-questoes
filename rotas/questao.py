@@ -2,6 +2,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, jsonif
 from flask_login import current_user, logout_user
 import re
 import uuid
+import utils
 from typing import Any
 
 from postgrest import CountMethod, ReturnMethod
@@ -24,7 +25,6 @@ from utils import (
     safe_execute,
     aluno_required,
     slugify,
-    verificar_texto_improprio,
     validar_username,
     validar_texto_comentario,
 )
@@ -425,6 +425,9 @@ def visualizar_questao_seo(materia_slug, topico_slug, id_questao):
                            ids_erros=ids_erros)
 
 
+# DEPRECATED: endpoint mantido temporariamente para observar compatibilidade.
+# O header Deprecation e o log local são adicionados pelo after_request em app.py.
+# Remover a rota e seus helpers se não houver chamadas no período de observação.
 @questao_bp.route('/api/responder', methods=['POST'])
 @limiter.limit("60 per minute")
 @aluno_required
@@ -538,8 +541,7 @@ def salvar_comentario():
     if erro_texto:
         return jsonify({"success": False, "error": erro_texto}), 400
 
-    from utils import verificar_texto_improprio
-    sucesso_mod, msg_erro = verificar_texto_improprio(texto)
+    sucesso_mod, msg_erro = utils.verificar_texto_improprio(texto)
     if not sucesso_mod:
         return jsonify({"success": False, "error": msg_erro}), 400
 
@@ -692,7 +694,7 @@ def salvar_feedback_ia():
         return jsonify({"success": False, "error": "Motivo inválido."}), 400
 
     # Blocklist local de moderação (mesma barreira dos comentários — sem IA).
-    permitido, msg_erro = verificar_texto_improprio(relato)
+    permitido, msg_erro = utils.verificar_texto_improprio(relato)
     if not permitido:
         return jsonify({"success": False, "error": msg_erro}), 400
 
@@ -714,10 +716,6 @@ def salvar_feedback_ia():
             "success": False,
             "error": "Não foi possível enviar o feedback no momento."
         }), 500
-
-
-def sanitizar_latex(texto):
-    return texto
 
 
 @questao_bp.route('/api/ia_explica', methods=['POST'])
@@ -819,7 +817,6 @@ def ia_explica():
         if bloco_leg:
             prompt_usuario += f"\nContexto legislativo oficial (fonte de citação):\n{bloco_leg}\n"
 
-        import re
         urls_imagens = []
         
         if q.get('url_imagem'):
@@ -852,7 +849,6 @@ def ia_explica():
             frequency_penalty=0.0
         )
 
-        import re
         explicacao_final = re.sub(r'(?m)^[ \t]*[>|][ \t]*', r' ', explicacao_gerada)
         explicacao_final = re.sub(r' +', r' ', explicacao_final)
 
@@ -1028,7 +1024,6 @@ def ia_gerar_estudo():
                 f"EXPLICAÇÃO PRÉVIA: {explicacao_base}\n"
             )
 
-            import re
             urls_imagens = []
             
             if q.get('url_imagem'):

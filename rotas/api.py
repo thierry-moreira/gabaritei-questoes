@@ -7,21 +7,6 @@ from extensoes import limiter
 api_bp = Blueprint('api', __name__)
 
 
-@api_bp.route('/api/cargos/<int:id_orgao>')
-@limiter.limit("60 per minute")
-def get_cargos_por_orgao(id_orgao):
-    try:
-        res = supabase.table("cargos")\
-            .select("id_cargo, nome_cargo")\
-            .eq("id_orgao", id_orgao)\
-            .order("nome_cargo")\
-            .execute()
-        return jsonify(res.data)
-    except Exception as e:
-        print(f"⚠️ Erro ao carregar cargos: {e}")
-        return jsonify({"error": "Erro ao carregar cargos."}), 500
-
-
 @api_bp.route('/api/get_assuntos_cascata', methods=['POST'])
 @limiter.exempt
 def get_assuntos_cascata():
@@ -88,18 +73,6 @@ def get_topicos(id_materia):
         return jsonify(res.data or [])
     except Exception as e:
         print(f"⚠️ Erro ao carregar tópicos: {e}")
-        return jsonify([])
-
-
-@api_bp.route('/api/subtopicos/<int:id_topico>')
-@limiter.limit("60 per minute")
-def get_subtopicos(id_topico):
-    try:
-        query = supabase.table("subtopicos").select("*").eq("id_topico", id_topico)
-        res = safe_execute(query)
-        return jsonify(res.data or [])
-    except Exception as e:
-        print(f"⚠️ Erro ao carregar subtópicos: {e}")
         return jsonify([])
 
 

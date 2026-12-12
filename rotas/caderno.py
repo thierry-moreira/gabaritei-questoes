@@ -709,7 +709,7 @@ def mover_caderno():
         if not res_pasta or not res_pasta.data:
             return jsonify({"success": False, "error": "Pasta não encontrada"}), 404
 
-    update_data = {"id_pasta": id_pasta} if id_pasta is not None else {"id_pasta": None}
+    update_data = {"id_pasta": id_pasta}
 
     try:
         res = safe_execute(

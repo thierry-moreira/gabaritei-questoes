@@ -47,14 +47,14 @@ Electron (janela do app)  ──spawna──▶  Flask (127.0.0.1:5000)  ──H
 |---|---|---|
 | **Shell** | Janela do app — spawna o backend e abre direto na tela de login | `desktop/main.js` |
 | **Backend** | Flask com **11 blueprints** — auth, aluno, api, questão, simulado, edital, conta, caderno, filtro, flashcards e resumos | `app.py`, `rotas/` |
-| **Banco** | Supabase (PostgreSQL) acessado com a **ANON key pública** + `APP_TOKEN` nas escritas — a segurança vive nas policies RLS no banco | `docs/banco_dados.md` |
+| **Banco** | Supabase (PostgreSQL) acessado com a **ANON key pública** + JWT do aluno — a segurança vive nas policies RLS no banco | `docs/banco_dados.md` |
 | **Página de e-mail** | Página estática no GitHub Pages que recebe o redirect dos e-mails do Auth (confirmação de cadastro e redefinição de senha) | `site/` |
 
 <a id="modelo-de-seguranca"></a>
 ## 🔐 Modelo de segurança
 
 - **Conteúdo é aberto; escrita é do dono**: questões, matérias e taxonomia são legíveis por qualquer visitante. Os dados de estudo têm `SELECT` liberado pelo desenho atual (exceto as 3 tabelas de progresso de edital, exclusivas do dono), mas `INSERT`/`UPDATE`/`DELETE` exigem o dono (`auth.uid()` vinculado a `usuarios.auth_id`).
-- **Escrita em dados do aluno exige dois fatores**: o header `x-app-token` (segredo de app, migration `rls_header_app_aluno`) **e** a identidade do dono no JWT — mesmo que alguém extraia a ANON key **e** o token do binário, não consegue tocar dados de outro aluno. Feedbacks, caches de IA e estatísticas anônimas aceitam INSERT só com o token, por design.
+- **Escrita em dados do aluno exige identidade de dono**: o JWT (`auth.uid()` vinculado a `usuarios.auth_id`) e as policies RLS impedem escrita em dados de outro aluno. Feedbacks e caches de IA são gravados somente pela Edge Function `secure-global-write`, que valida o aluno, o payload e o rate limit.
 - **A chave `service_role` nunca** faz parte deste app: a gestão de conteúdo roda num painel separado, com 2FA próprio.
 - **Perfis legados são adotados no 1º login**: alunos das eras anteriores ao Supabase Auth (web/SaaS e desktop passwordless) têm o perfil re-vinculado à conta Auth pelo próprio RLS, sem duplicação.
 - Detalhes completos: [docs/banco_dados.md](docs/banco_dados.md)
@@ -68,8 +68,7 @@ Electron (janela do app)  ──spawna──▶  Flask (127.0.0.1:5000)  ──H
 python -m venv venv
 .\venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env                       # preencha SUPABASE_URL, ANON key, APP_TOKEN e FLASK_SECRET_KEY
-copy desktop\token.example.js desktop\token.local.js   # o MESMO APP_TOKEN do .env
+copy .env.example .env                       # preencha SUPABASE_URL, ANON key e FLASK_SECRET_KEY
 python app.py                                # http://127.0.0.1:5000
 ```
 
@@ -88,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 # → desktop\dist\Gabaritei.exe (+ win-unpacked/ portátil)
 ```
 
-> O PDF de simulados é gerado no **cliente**: o app desktop usa `electronAPI.printToPDF()` (Electron `printToPDF`, A4) e o navegador cai no `window.print()` com "Salvar como PDF". Não há WeasyPrint nem dependência de GTK no fluxo de PDF. O `build.ps1` ainda baixa e copia um runtime GTK legado — etapa herdada da antiga geração server-side, sem uso pelo app em execução.
+> O PDF de simulados é gerado no **cliente**: o app desktop usa `electronAPI.printToPDF()` (Electron `printToPDF`, A4) e o navegador cai no `window.print()` com "Salvar como PDF". WeasyPrint e GTK não fazem parte do fluxo de PDF, das dependências nem do build.
 
 > A ANON key é **pública por design** (vai embarcada no binário) — a segurança do produto vive nas policies RLS, não no segredo da chave. O `service_role` nunca é usado aqui. Detalhes completos do build: [docs/desktop.md](docs/desktop.md).
 

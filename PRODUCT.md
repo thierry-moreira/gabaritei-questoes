@@ -22,7 +22,7 @@ Plataforma de estudos **desktop local, com IA** — modelo confirmado pelo dono.
 
 - Sessões de estudo longas em desktop Windows: o shell Electron spawna o backend Flask e abre uma janela limpa de app (menu oculto); links externos abrem no navegador do sistema.
 - Conta real com e-mail e senha (Supabase Auth); a sessão é lembrada entre execuções via refresh token persistido na sessão Flask.
-- Dados no Supabase (PostgreSQL) via chave ANON **pública por design**: leitura de conteúdo liberada; escrita dos dados do aluno exige o header `x-app-token` **e** a identidade do dono (`auth.uid()` amarrado a `usuarios.auth_id`). A `service_role` jamais embarca no app.
+- Dados no Supabase (PostgreSQL) via chave ANON **pública por design**: leitura de conteúdo liberada; escrita dos dados do aluno exige a identidade do dono (`auth.uid()` amarrado a `usuarios.auth_id`). A `service_role` jamais embarca no app.
 - IA 100% **BYOK** (Bring Your Own Key): cada aluno usa a própria chave de API (OpenAI, Google Gemini ou Anthropic) configurada em Configurações da conta; a chave fica **apenas no dispositivo** (SQLite + DPAPI em `GABARITEI_LOCAL_DIR`), nunca no Supabase. Prompts e parâmetros são calibrados e idênticos para todos os provedores (`provedores_ia.py`); os modelos oficiais por provedor estão congelados nas listas aprovadas.
 - Comunidade **sem moderação por IA**: blocklist local na publicação + denúncia humana (🚩 em cada comentário → tabela `reports_comentarios` → triagem no painel admin, repo separado). Respostas da IA também têm reporte de problema (🚩 em explicações, resumos e flashcards → tabela `feedbacks_ia` → triagem humana no painel, com invalidação de cache para o conteúdo ser regerado).
 - Execução local em HTTP puro: HTTPS/HSTS/cookie Secure desativados por design (Talisman); escuta apenas em `127.0.0.1`.
@@ -47,7 +47,7 @@ Funcionalidades confirmadas (11 blueprints em `rotas/`):
 Restrições técnicas confirmadas:
 
 - Flask (Python) + templates Jinja2 + Bootstrap 5.3 + Bootstrap Icons + fonte Inter; CSS customizado por área em `static/css/`; JS por área em `static/js/`
-- Shell Electron (`desktop/main.js`) com zero código de produto; build PyInstaller + instalador NSIS já implementado em `desktop/build.ps1` (o script ainda executa a etapa legada de GTK, sem uso pelo PDF client-side)
+- Shell Electron (`desktop/main.js`) com zero código de produto; build PyInstaller + instalador NSIS implementado em `desktop/build.ps1`, com PDF client-side e sem runtime GTK
 - CSP rigorosa via Talisman; gzip automático; rate limiting global; logging estruturado
 
 **Fato confirmado de produto:** o modelo é **software livre total** — todo aluno autenticado tem acesso completo, sem paywall, trial ou planos. O legado freemium foi removido do código e da copy: a landing de apresentação foi aposentada (a raiz `/` abre direto o login), as páginas públicas de questões funcionam como vitrine (visitante lê, mas só aluno cadastrado responde — o card mostra "Cadastre-se para responder"), e a flag `is_premium` não existe mais no código. Trabalhos futuros não podem reintroduzir planos, preços, trials ou muros que o produto não tem.

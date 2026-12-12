@@ -10,7 +10,7 @@
 --       -> cadernos (id_caderno, id_usuario)
 --     ON UPDATE CASCADE / ON DELETE CASCADE.
 --
--- Resultado: nem o app, nem um cliente com JWT + x-app-token, nem o painel
+-- Resultado: nem o app, nem um cliente com JWT válido, nem o painel
 -- administrativo (service_role) conseguem inserir/alterar um vínculo cujo
 -- id_usuario diverga do dono do caderno. A FK substitui a antiga FK simples
 -- de id_caderno (o vínculo com o caderno continua garantido, agora junto do
@@ -87,8 +87,7 @@ drop policy if exists anon_escreve_dados_aluno on public.caderno_questoes;
 create policy anon_escreve_dados_aluno on public.caderno_questoes
     for insert to anon, authenticated
     with check (
-        public.eh_app_aluno()
-        and public.eh_dono_do_aluno(id_usuario)
+        public.eh_dono_do_aluno(id_usuario)
         and exists (
             select 1
             from public.cadernos c
@@ -101,12 +100,10 @@ drop policy if exists anon_atualiza_dados_aluno on public.caderno_questoes;
 create policy anon_atualiza_dados_aluno on public.caderno_questoes
     for update to anon, authenticated
     using (
-        public.eh_app_aluno()
-        and public.eh_dono_do_aluno(id_usuario)
+        public.eh_dono_do_aluno(id_usuario)
     )
     with check (
-        public.eh_app_aluno()
-        and public.eh_dono_do_aluno(id_usuario)
+        public.eh_dono_do_aluno(id_usuario)
         and exists (
             select 1
             from public.cadernos c

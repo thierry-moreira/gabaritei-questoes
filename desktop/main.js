@@ -25,17 +25,6 @@ const os = require('os');
 // --- Configuração (anon key pública, protegida por RLS) ---
 const SUPABASE_URL = 'https://ivhuaevrrkrnagbqmnwc.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2aHVhZXZycmtybmFnYnFtbndjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2NTIzNDcsImV4cCI6MjA4ODIyODM0N30.6_XLnAn2XGNtP5bTQpWVMWVs600cES16rOGd_JtOYcE';
-// Token de app: as policies de ESCRITA do aluno exigem o header x-app-token
-// (validado pela função public.eh_app_aluno do banco). NUNCA vai no git —
-// fica em desktop/token.local.js (gitignored; copie de token.example.js).
-// Rotação = regenerar token_hex(32) + migration no banco + token.local.js + .env de dev.
-let APP_TOKEN;
-try {
-  ({ APP_TOKEN } = require('./token.local.js'));
-} catch (e) {
-  console.error('[shell] ERRO: desktop/token.local.js ausente — copie desktop/token.example.js para desktop/token.local.js e preencha o APP_TOKEN.');
-  process.exit(1);
-}
 
 const HOST = '127.0.0.1';
 const PORTA = 5000;
@@ -85,25 +74,15 @@ function iniciarBackend() {
   const { cmd, args, cwd } = configBackend();
   console.log(`[shell] backend (dev=${ehDev}): ${cmd} ${args.join(' ')}`);
 
-  // GTK portátil (WeasyPrint/PDF): o bundle traz o runtime em
-  // resources/backend/gtk/bin (dev: dentro do backend PyInstaller local).
-  // O backend pré-carrega as DLLs via ctypes e aponta o FONTCONFIG_FILE.
-  const gtkBin = ehDev
-    ? path.join(__dirname, '..', 'dist_backend', 'GabariteiAluno', 'gtk', 'bin')
-    : path.join(process.resourcesPath, 'backend', 'gtk', 'bin');
-  const gtkEnv = fs.existsSync(gtkBin) ? { GABARITEI_GTK_BIN: gtkBin } : {};
-
   backend = spawn(cmd, args, {
     cwd,
     windowsHide: true,
     env: {
       ...process.env,
-      ...gtkEnv,
       SUPABASE_URL,
       SUPABASE_ANON_KEY,
       FLASK_SECRET_KEY: secretKeyPersistente(),
       FLASK_DEBUG: 'false',
-      APP_TOKEN,
       // Banco local de configurações sensíveis (BYOK: chave de IA do aluno):
       // SQLite + DPAPI no userData — nunca sincronizado com o Supabase.
       GABARITEI_LOCAL_DIR: app.getPath('userData'),

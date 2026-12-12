@@ -2,7 +2,7 @@
 -- F-03 — Teste transacional: vínculo de questão só no próprio caderno
 --
 -- Cria dois alunos (A e B) e um caderno para cada, dentro de uma transação
--- revertida no final. Verifica, como `authenticated` (JWT + x-app-token):
+-- revertida no final. Verifica, como `authenticated` (JWT do aluno):
 --   * A e B inserem nos próprios cadernos;
 --   * B NÃO insere no caderno de A (nem com id_usuario=B, nem com o
 --     id_usuario de A spoofado);
@@ -102,26 +102,8 @@ declare
     v_a_cad uuid := current_setting('f03.a_caderno')::uuid;
     v_b_cad uuid := current_setting('f03.b_caderno')::uuid;
     v_q int := current_setting('f03.q_id')::int;
-    v_token text;
     v_erro text;
 begin
-    -- O token de app vive dentro de public.eh_app_aluno(); é lido em runtime
-    -- para o teste não gravar o segredo no repositório.
-    select (regexp_match(
-        pg_get_functiondef('public.eh_app_aluno()'::regprocedure),
-        '''([0-9a-f]{64})'''
-    ))[1] into v_token;
-
-    if v_token is null then
-        raise exception 'test_f03: não foi possível ler o token de eh_app_aluno()';
-    end if;
-
-    perform set_config(
-        'request.headers',
-        json_build_object('x-app-token', v_token)::text,
-        true
-    );
-
     -- A insere no próprio caderno.
     perform set_config('request.jwt.claim.sub', v_a_auth, true);
     perform set_config(
@@ -280,7 +262,8 @@ begin
     begin
         update public.caderno_questoes
            set id_caderno = v_a_cad,
-               id_questao = v_q2
+               id_questao = v_q2,
+               ordem = 2
          where id_caderno = v_b_cad
            and id_questao = v_q
            and id_usuario = v_b_id;

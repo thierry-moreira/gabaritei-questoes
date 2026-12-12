@@ -43,7 +43,7 @@ def _calcular_desempenho_materia(id_edital_materia):
     return acertadas / resolvidas
 
 
-def _selecionar_proxima_materia(id_edital, materias_ids):
+def _selecionar_proxima_materia(materias_ids):
     if not materias_ids:
         return None
 
@@ -191,7 +191,7 @@ def _avancar_ciclo_edital(id_edital, marcar_concluido=False):
     if not materias_ids:
         return False, "Nenhuma matéria encontrada no edital.", None
 
-    id_mat_prox = _selecionar_proxima_materia(id_edital, materias_ids)
+    id_mat_prox = _selecionar_proxima_materia(materias_ids)
 
     res_topicos = safe_execute(
         supabase.table("editais_topicos")

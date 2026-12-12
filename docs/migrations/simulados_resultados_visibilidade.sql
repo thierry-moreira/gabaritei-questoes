@@ -8,7 +8,7 @@
 --
 -- Esta migration coloca a mesma regra no banco. As policies de INSERT/UPDATE
 -- de simulados_resultados validavam apenas o dono do RESULTADO
--- (eh_dono_do_aluno(id_usuario)); com JWT + x-app-token, um aluno conseguia
+-- (eh_dono_do_aluno(id_usuario)); com JWT válido, um aluno conseguia
 -- inserir um resultado falso em simulado privado alheio via PostgREST. Agora
 -- o id_simulado precisa ser:
 --   * público (view_simulados_publicos, que só expõe eh_privado=false), ou
@@ -52,8 +52,7 @@ drop policy if exists anon_escreve_dados_aluno on public.simulados_resultados;
 create policy anon_escreve_dados_aluno on public.simulados_resultados
     for insert to anon, authenticated
     with check (
-        public.eh_app_aluno()
-        and public.eh_dono_do_aluno(id_usuario)
+        public.eh_dono_do_aluno(id_usuario)
         and (
             exists (
                 select 1
@@ -78,8 +77,7 @@ drop policy if exists anon_atualiza_dados_aluno on public.simulados_resultados;
 create policy anon_atualiza_dados_aluno on public.simulados_resultados
     for update to anon, authenticated
     using (
-        public.eh_app_aluno()
-        and public.eh_dono_do_aluno(id_usuario)
+        public.eh_dono_do_aluno(id_usuario)
         and (
             exists (
                 select 1
@@ -95,8 +93,7 @@ create policy anon_atualiza_dados_aluno on public.simulados_resultados
         )
     )
     with check (
-        public.eh_app_aluno()
-        and public.eh_dono_do_aluno(id_usuario)
+        public.eh_dono_do_aluno(id_usuario)
         and (
             exists (
                 select 1
