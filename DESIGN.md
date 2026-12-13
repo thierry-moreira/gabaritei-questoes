@@ -323,7 +323,7 @@ A forma ficou mais contida que no sistema anterior: ações e controles usam **8
 
 - **Título:** `clamp(1.5rem, 1.15rem + 1.1vw, 1.875rem)`, peso 700.
 - **Subtítulo:** 0.8125rem (0.875rem a partir de 768px), cor secundária. O percentual de evolução é sublinhado em Azul Serena e mostra "maior" ou "menor" conforme o sinal.
-- **Ações:** `.btn-dash` com 34px de altura, raio 8px, padding 0 1rem, fonte 0.75rem/500 e gap de 0.5rem. A variante ghost usa cartão + borda; a primária usa Azul Serena e hover `--primary-hover`. No mobile, os botões dividem a largura; abaixo de 359px, empilham.
+- **Ações:** componente compartilhado `.btn-page-action` (macro `ui.render_page_action`), 34px de altura, raio 8px, padding 0 0.95rem, fonte 0.78rem/600 e gap de 0.45rem. A variante ghost usa cartão + borda e ícone em Azul Realce; a primária usa Azul Serena com texto branco e ganha elevação no hover. No mobile, os botões dividem a largura; abaixo de 359px, empilham.
 
 #### Metric Cards
 
@@ -345,15 +345,23 @@ A forma ficou mais contida que no sistema anterior: ações e controles usam **8
 
 ### Buttons
 
-- **Painel:** `.btn-dash` (34px, raio 8px, 0.75rem/500), com ghost e primário. Foco visível com outline de 2px e offset de 2px.
+- **Ações de página:** `.btn-page-action` (34px, raio 8px, 0.78rem/600), usado em todas as páginas via `ui.render_page_action`, com ghost e primário. Foco visível com outline de 2px e offset de 2px.
 - **Legado:** `.btn-premium` mantém 12px de raio e padding 10px 24px; `.btn-premium-outline` fica em 38px de altura. O botão de IA continua em gradiente índigo→violeta com glow.
 - **Mobile:** botões de ação usam 48px de altura em grade; a partir de 992px voltam à largura automática.
+
+### Empty States
+
+- **Componente:** `ui.render_empty_state` gera `.ui-empty-state`: cartão de fundo `--card-bg`, borda tracejada de 1px em `--border-color`, raio 16px, conteúdo centralizado e padding `clamp(2.5rem, 5vw, 4rem) 1.5rem`.
+- **Conteúdo:** ícone de 3rem em `--texto-secundario` a 40%, título de 1.5rem/700 em `--texto-principal`, descrição de 0.9375rem em `--texto-secundario` com largura máxima de 34rem e CTA opcional `.btn-page-action` primário.
+- **Compacto:** `compact=True` reduz padding, ícone (2.25rem), título (1rem) e texto (0.875rem) para painéis estreitos.
+- **Grid:** dentro de `.premium-grid`, o estado vazio ocupa todas as colunas (`grid-column: 1 / -1`).
 
 ### Inputs / Fields
 
 - **Style:** `.premium-input` e `.premium-select` com fundo translúcido (50% do body), borda de 1px, raio 12px, padding 0.65rem 1rem e peso 500.
 - **Focus:** borda em Azul Realce + anel de 4px em `accent-soft`; fundo resolve para cartão.
 - **Labels:** `.premium-label` em 0.7rem/800, caixa alta, tracking +0.07em, cor secundária.
+- **Checkboxes de filtro:** em `.premium-filter-list`, cada opção é uma linha flex com caixa de 18px, borda de 1.5px em `--texto-secundario` (55%), raio 4px e gap de 0.5rem. Marcada, usa `--primary-color` com check branco; a linha inteira é clicável e recebe `--premium-accent-soft`. As quatro colunas do gerador de simulado são sempre múltipla escolha. Em ASSUNTOS ESPECÍFICOS, a lista é uma árvore de tópicos e subtópicos: o tópico seleciona os filhos, o pai fica indeterminado quando só parte deles está marcada e os filhos recuam com borda de 1px em `--premium-accent-soft`.
 
 ### Alternatives (assinatura)
 

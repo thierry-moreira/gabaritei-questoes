@@ -21,11 +21,7 @@
         </div>
         
         {# Botão persistente para facilitar a criação de novos ciclos a qualquer momento #}
-        <button class="btn btn-primary d-flex align-items-center gap-2 px-4 py-2 shadow-sm border-0" 
-                style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);" 
-                data-bs-toggle="modal" data-bs-target="#modalCriarEdital">
-            <i class="bi bi-plus-lg fs-5"></i> Criar Novo Edital
-        </button>
+        {{ ui.render_page_action('Criar Novo Edital', icon='plus-lg', modal='#modalCriarEdital') }}
     </div>
 
     <!-- Seção de Editais Ativos -->

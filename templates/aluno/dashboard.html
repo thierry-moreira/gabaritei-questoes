@@ -1,5 +1,6 @@
 {% extends 'base_aluno.html' %}
 {% import 'components/stat_card.html' as sc %}
+{% import 'macros/ui_components.html' as ui %}
 
 {% block title %}Painel de Estudos | Gabaritei{% endblock %}
 {% block content_class %}content-dashboard{% endblock %}
@@ -23,14 +24,8 @@
         </div>
 
         <div class="dash-actions">
-            <a href="/aluno/dashboard_detalhado" class="btn-dash btn-dash-ghost">
-                <i class="bi bi-bar-chart-line"></i>
-                <span>Raio-X Completo</span>
-            </a>
-            <a href="/aluno/questoes" class="btn-dash btn-dash-primary">
-                <i class="bi bi-plus-lg"></i>
-                <span>Resolver Questões</span>
-            </a>
+            {{ ui.render_page_action('Raio-X Completo', icon='bar-chart-line', href='/aluno/dashboard_detalhado', variant='ghost') }}
+            {{ ui.render_page_action('Resolver Questões', icon='plus-lg', href='/aluno/questoes', variant='primary') }}
         </div>
     </header>
 

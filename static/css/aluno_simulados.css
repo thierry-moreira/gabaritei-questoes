@@ -48,3 +48,56 @@
 .item-filtro:hover {
     background: var(--premium-accent-soft);
 }
+
+/* Árvore de assuntos do Gerador de Simulado */
+#modalCriarSimulado .menu-topicos .item-filtro {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#modalCriarSimulado .menu-topicos .form-check-input {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0.0625rem 0 0;
+    float: none;
+    background-color: transparent;
+    border: 1.5px solid var(--texto-secundario);
+    border-radius: 4px;
+    box-shadow: none;
+    opacity: 0.55;
+}
+
+#modalCriarSimulado .menu-topicos .form-check-input:checked,
+#modalCriarSimulado .menu-topicos .form-check-input:indeterminate {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    opacity: 1;
+}
+
+#modalCriarSimulado .menu-topicos .form-check-input:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+    box-shadow: none;
+    opacity: 1;
+}
+
+#modalCriarSimulado .menu-topicos .form-check-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    cursor: pointer;
+}
+
+#modalCriarSimulado .menu-topicos .item-filtro:has(.form-check-input:checked) {
+    background: var(--premium-accent-soft);
+}
+
+#modalCriarSimulado .menu-topicos .assunto-subtopicos {
+    border-left: 1px solid var(--premium-accent-soft);
+    margin-left: 0.75rem;
+    padding-left: 0.5rem;
+}

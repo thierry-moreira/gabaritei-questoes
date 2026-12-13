@@ -1,5 +1,6 @@
 {% extends 'base_aluno.html' %}
 {% import 'components/performance_card.html' as pc %}
+{% import 'macros/ui_components.html' as ui %}
 
 {% block content %}
 <div class="container-fluid py-4 px-md-5">
@@ -22,9 +23,7 @@
             </h2>
             <p class="text-muted mb-0 small-mobile">Análise profunda do seu desempenho por matéria e assunto</p>
         </div>
-        <a href="/aluno/painel" class="btn-premium-outline btn-sm w-mobile-100">
-            <i class="bi bi-arrow-left"></i> Voltar ao Início
-        </a>
+        {{ ui.render_page_action('Voltar ao Início', icon='arrow-left', href='/aluno/painel', variant='ghost', class_name='w-mobile-100') }}
     </div>
 
     <!-- CHARTS SECTION -->

@@ -157,24 +157,6 @@
     gap: 1.25rem;
 }
 
-/* O empty state ocupa o grid inteiro, mas mantém a medida dos cards do sistema. */
-#cadernosGrid > .col-12 {
-    grid-column: 1 / -1;
-}
-
-#cadernosGrid .premium-empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    max-width: 26rem;
-    min-height: 21rem;
-    box-sizing: border-box;
-    margin-inline: auto;
-    padding: 2rem;
-}
-
 /* Dropdown do mover caderno */
 .dropdown-menu {
     border-radius: 12px;
@@ -243,18 +225,6 @@ nav[aria-label="breadcrumb"] {
 nav[aria-label="breadcrumb"] .breadcrumb {
     padding: 0.5rem 0;
     margin: 0;
-}
-
-/* Estados vazios específicos para pastas */
-.empty-state-pasta {
-    text-align: center;
-    padding: 3rem 1.5rem;
-}
-
-.empty-state-pasta i {
-    font-size: 3rem;
-    color: var(--warning-color);
-    margin-bottom: 1rem;
 }
 
 /* Animações */
@@ -410,12 +380,16 @@ nav[aria-label="breadcrumb"] .breadcrumb {
 #modalGerarCaderno .caderno-modal-dialog {
     width: calc(100vw - 2rem);
     max-width: 1240px;
+    /* Mantém o diálogo centralizado e com a mesma altura em todas as abas. */
+    min-height: calc(100vh - 2rem);
     margin: 1rem auto;
 }
 
 #modalGerarCaderno .caderno-modal-content {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    height: min(900px, calc(100vh - 2rem));
     max-height: calc(100vh - 2rem);
     border-radius: 20px;
     overflow: hidden;
@@ -458,6 +432,8 @@ nav[aria-label="breadcrumb"] .breadcrumb {
     gap: 0.75rem;
     min-width: 0;
     min-height: 0;
+    /* Alinha o título da coluna com o título do painel de resumo. */
+    padding-top: 1.15rem;
 }
 
 #modalGerarCaderno .caderno-modal-filtros-head {
@@ -591,6 +567,8 @@ nav[aria-label="breadcrumb"] .breadcrumb {
 .caderno-filtros-painel-head {
     flex-shrink: 0;
     margin-bottom: 0.65rem;
+    /* Alinha o título com o rótulo do primeiro item da navegação. */
+    padding-top: 1.15rem;
 }
 
 .caderno-filtros-painel-head h6 {
@@ -625,6 +603,11 @@ nav[aria-label="breadcrumb"] .breadcrumb {
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+}
+
+/* Faz os grupos ocuparem a altura disponível dentro do modal fixo. */
+.caderno-filtros-painel-corpo > .caderno-filtro-grupo {
+    flex: 1;
 }
 
 .caderno-filtro-grupo > .filter-select {
@@ -738,6 +721,7 @@ nav[aria-label="breadcrumb"] .breadcrumb {
     #modalGerarCaderno .caderno-modal-filtros {
         height: 465px;
         min-height: 465px;
+        padding-top: 0;
     }
 
     #modalGerarCaderno .caderno-resumo-panel {
@@ -824,6 +808,10 @@ nav[aria-label="breadcrumb"] .breadcrumb {
         display: flex;
         flex-direction: column;
         gap: 0.9rem;
+    }
+
+    #modalGerarCaderno .caderno-filtros-painel-head {
+        padding-top: 0;
     }
 
     #modalGerarCaderno .caderno-filtros-painel[data-painel="ano"] #list-anos {

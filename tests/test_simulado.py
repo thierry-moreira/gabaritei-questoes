@@ -11,6 +11,10 @@ os.environ['FLASK_ENV'] = 'development'
 os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-simulado')
 
 from app import app
+from rotas.simulado import (
+    _aplicar_filtro_hierarquico,
+    _selecionar_questoes_balanceadas,
+)
 
 
 class TestSimuladoPrivacidadeF04(unittest.TestCase):
@@ -313,6 +317,200 @@ class TestSimuladoPrivacidadeF04(unittest.TestCase):
         mock_supabase.rpc.assert_called_once_with(
             'ranking_simulado', {'p_id_simulado': self.ID_SIMULADO}
         )
+
+
+class TestSimuladoFiltrosMultiplos(unittest.TestCase):
+    """O gerador de simulado aceita mais de um valor em cada filtro."""
+
+    def setUp(self):
+        app.config['TESTING'] = True
+        app.config['WTF_CSRF_ENABLED'] = False
+        app.config['LOGIN_DISABLED'] = True
+        self.client = app.test_client()
+
+    @patch('rotas.simulado.supabase')
+    @patch('rotas.simulado.safe_execute')
+    @patch('flask_login.utils._get_user')
+    def test_gerar_simulado_envia_todos_os_valores_marcados(
+        self, mock_get_user, mock_safe_execute, mock_supabase
+    ):
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mocks = {
+            nome: MagicMock()
+            for nome in ('simulados', 'view_questoes_completa', 'simulados_questoes')
+        }
+        mock_supabase.table.side_effect = lambda nome: mocks[nome]
+
+        query = mocks['view_questoes_completa'].select.return_value
+        query.eq.return_value = query
+        query.in_.return_value = query
+        query.or_.return_value = query
+        query.order.return_value = query
+        query.limit.return_value = query
+
+        mock_safe_execute.side_effect = [
+            MagicMock(data=[{'id': 'simulado-1'}]),       # insert do simulado
+            MagicMock(data=[{'id_questao': 10}]),          # questões do filtro
+            MagicMock(data=[]),                            # insert simulado_questoes
+        ]
+
+        response = self.client.post('/aluno/simulados/gerar', data={
+            'titulo': 'Simulado multi',
+            'privacidade': 'privado',
+            'materias[]': [''],
+            'topicos[]': ['10'],
+            'subtopicos[]': ['100,101'],
+            'quantidades[]': ['1'],
+            'bancas[]': ['1', '2'],
+            'orgaos[]': ['3'],
+            'cargos[]': ['4'],
+            'anos[]': ['2024', '2025'],
+            'tipos_questao[]': ['multipla_escolha', 'certo_errado'],
+        })
+
+        self.assertEqual(response.status_code, 302)
+        mocks['view_questoes_completa'].select.assert_called_once_with(
+            'id_questao, ano, id_cargo, id_banca, id_orgao, '
+            'tipo_questao, id_topico, id_subtopico'
+        )
+        query.eq.assert_any_call('status', 'publicada')
+        query.order.assert_called_once_with('ordem_aleatoria')
+        chamadas = [c.args for c in query.in_.call_args_list]
+        self.assertIn(('id_banca', ['1', '2']), chamadas)
+        self.assertIn(('ano', ['2024', '2025']), chamadas)
+        self.assertIn(('tipo_questao', ['multipla_escolha', 'certo_errado']), chamadas)
+
+        # Órgão/cargo e tópico/subtópico são uma única árvore: os nós marcados
+        # se combinam com OR para que um ramo não anule o outro.
+        hierarquicos = [c.args[0] for c in query.or_.call_args_list]
+        self.assertIn('id_orgao.in.(3),id_cargo.in.(4)', hierarquicos)
+        self.assertIn(
+            'id_topico.in.(10),id_subtopico.in.(100,101)', hierarquicos
+        )
+
+
+class TestFiltroHierarquicoSimulado(unittest.TestCase):
+    """Órgão/cargo e tópico/subtópico são uma árvore: nós marcados com OR."""
+
+    @staticmethod
+    def _query_encadeavel():
+        query = MagicMock()
+        query.in_.return_value = query
+        query.or_.return_value = query
+        return query
+
+    def test_apenas_pai_usa_in(self):
+        query = self._query_encadeavel()
+
+        resultado = _aplicar_filtro_hierarquico(
+            query, 'id_orgao', [' 3 '], 'id_cargo', []
+        )
+
+        self.assertIs(resultado, query)
+        query.in_.assert_called_once_with('id_orgao', ['3'])
+        query.or_.assert_not_called()
+
+    def test_apenas_filho_usa_in(self):
+        query = self._query_encadeavel()
+
+        resultado = _aplicar_filtro_hierarquico(
+            query, 'id_orgao', [], 'id_cargo', ['4']
+        )
+
+        self.assertIs(resultado, query)
+        query.in_.assert_called_once_with('id_cargo', ['4'])
+        query.or_.assert_not_called()
+
+    def test_pai_e_filho_usam_or(self):
+        query = self._query_encadeavel()
+
+        resultado = _aplicar_filtro_hierarquico(
+            query, 'id_topico', ['10'], 'id_subtopico', ['100', '101']
+        )
+
+        self.assertIs(resultado, query)
+        query.or_.assert_called_once_with(
+            'id_topico.in.(10),id_subtopico.in.(100,101)'
+        )
+        query.in_.assert_not_called()
+
+    def test_ids_invalidos_sao_descartados(self):
+        query = self._query_encadeavel()
+
+        resultado = _aplicar_filtro_hierarquico(
+            query, 'id_orgao', ['abc', '-3', '1.5', ''], 'id_cargo', []
+        )
+
+        self.assertIs(resultado, query)
+        query.in_.assert_not_called()
+        query.or_.assert_not_called()
+
+
+class TestSelecaoBalanceadaSimulado(unittest.TestCase):
+    """A prova não pode concentrar tudo em um único valor marcado."""
+
+    @staticmethod
+    def _questao(id_questao, ano='2024', id_cargo='1'):
+        return {
+            'id_questao': id_questao,
+            'ano': ano,
+            'id_cargo': id_cargo,
+            'id_banca': '1',
+            'id_orgao': '1',
+            'tipo_questao': 'multipla_escolha',
+            'id_topico': '10',
+            'id_subtopico': '100',
+        }
+
+    def test_cobre_anos_e_cargos_com_pool_desbalanceado(self):
+        pool = [self._questao(i, '2024', '1') for i in range(1, 21)]
+        pool.append(self._questao(100, '2025', '2'))
+
+        selecionadas = _selecionar_questoes_balanceadas(
+            pool, 5, {'ano': ['2024', '2025'], 'id_cargo': ['1', '2']}
+        )
+
+        ids = {q['id_questao'] for q in selecionadas}
+        self.assertIn(100, ids)
+        self.assertEqual(len(ids), 5)
+        self.assertEqual({q['ano'] for q in selecionadas}, {'2024', '2025'})
+        self.assertEqual({q['id_cargo'] for q in selecionadas}, {'1', '2'})
+
+    def test_nao_repete_questao_e_respeita_quantidade(self):
+        pool = [self._questao(i) for i in range(1, 31)]
+
+        selecionadas = _selecionar_questoes_balanceadas(
+            pool, 12, {'ano': ['2024'], 'id_cargo': ['1']}
+        )
+
+        ids = [q['id_questao'] for q in selecionadas]
+        self.assertEqual(len(ids), 12)
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_quantidade_maior_que_pool_devolve_pool_inteiro(self):
+        pool = [self._questao(i) for i in range(1, 6)]
+
+        selecionadas = _selecionar_questoes_balanceadas(
+            pool, 50, {'ano': ['2024', '2025']}
+        )
+
+        self.assertEqual(len(selecionadas), 5)
+        self.assertEqual(len({q['id_questao'] for q in selecionadas}), 5)
+
+    def test_valor_sem_questoes_nao_impede_o_sorteio(self):
+        pool = [self._questao(i, '2024', '1') for i in range(1, 6)]
+
+        selecionadas = _selecionar_questoes_balanceadas(
+            pool, 4, {'ano': ['2024', '2025'], 'id_cargo': ['1', '2']}
+        )
+
+        self.assertEqual(len(selecionadas), 4)
+        self.assertTrue(all(q['ano'] == '2024' for q in selecionadas))
 
 
 if __name__ == '__main__':

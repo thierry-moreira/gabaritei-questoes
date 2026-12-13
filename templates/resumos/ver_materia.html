@@ -1,4 +1,5 @@
 {% extends 'base_aluno.html' %}
+{% import 'macros/ui_components.html' as ui %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/resumos.css') }}">
@@ -128,12 +129,12 @@
                 </button>
             </div>
         {% else %}
-            <div class="py-5 text-center">
-                <div class="icon-box bg-light p-4 rounded-circle d-inline-block mb-3">
-                    <i class="bi bi-journal-x fs-1 text-muted"></i>
-                </div>
-                <h5 class="text-muted">Nenhum resumo nesta matéria.</h5>
-            </div>
+            {{ ui.render_empty_state(
+                'journal-x',
+                'Nenhum resumo nesta matéria',
+                'Os resumos gerados pela IA a partir das questões aparecerão aqui.',
+                compact=True
+            ) }}
         {% endif %}
     </div>
 </div>

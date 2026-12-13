@@ -170,12 +170,12 @@ Sem essa variável o gradiente ficava inválido no tema escuro.
 
 ### Dashboard de categorias
 
-O cabeçalho do deck (`templates/flashcards/index.html`) usa `align-items-md-center` e o botão **Nova Categoria** passou a usar a classe dedicada `.flashcards-create-category-btn` (commit `b99a3c8`), definida em `static/css/flashcards.css`:
+O cabeçalho do deck (`templates/flashcards/index.html`) usa `align-items-md-center` e o botão **Nova Categoria** usa o componente compartilhado `ui.render_page_action` (`.btn-page-action` em `static/css/components.css`):
 
-*   `min-height: 38px`, `padding: 0.5rem 1rem`, borda de `1px` e raio de `12px`, fundo `var(--primary-color)` e texto branco;
-*   `:hover` e `:active` trocam para `var(--primary-hover)` com `translateY(-1px)` / `scale(0.98)`;
+*   `34px` de altura, `padding: 0 0.95rem`, raio de `8px`, fonte `0.78rem/600` e gap de `0.45rem`;
+*   fundo `var(--primary-color)`, texto branco e elevação sutil no `:hover`, com `translateY(-1px)`;
 *   `:focus-visible` desenha um outline de `2px` com `outline-offset: 2px`;
-*   em telas `< 768px` o botão ocupa `width: 100%`, acompanhando o empilhamento do cabeçalho.
+*   no mobile o botão mantém o tamanho compacto e acompanha o empilhamento do cabeçalho.
 
 Os cards de estatística (`.stat-card`) e o restante do dashboard continuam usando as variáveis de tema (`--card-bg`, `--border-color`, `--texto-principal`), então o layout acompanha claro/escuro sem estilos duplicados.
 

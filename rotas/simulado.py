@@ -96,6 +96,132 @@ def _ranking_simulado(id_simulado):
     return res.data or []
 
 
+CAMPOS_SELECAO_SIMULADO = (
+    'id_questao, ano, id_cargo, id_banca, id_orgao, '
+    'tipo_questao, id_topico, id_subtopico'
+)
+
+# Teto de candidatos lidos por bloco de matéria. O sorteio balanceado trabalha
+# sobre essa amostra; o corte em si é aleatório (ordem_aleatoria).
+LIMITE_POOL_SIMULADO = 500
+
+
+def _valores_inteiros(valores):
+    """Mantém apenas IDs numéricos; necessário para montar o filtro `or_`."""
+    return [
+        str(valor).strip()
+        for valor in valores
+        if str(valor).strip().isdigit()
+    ]
+
+
+def _aplicar_filtro_hierarquico(
+    query, campo_pai, valores_pai, campo_filho, valores_filho
+):
+    """Combina pai e filho com OR, não com AND.
+
+    A árvore de ÓRGÃO/CARGO (e de TÓPICO/SUBTÓPICO) permite marcar um nó
+    inteiro e um nó de outro ramo. Com AND, o segundo ramo seria descartado:
+    `id_orgao IN (A) AND id_cargo IN (B1)` não encontra o cargo B1. O filtro
+    correto é `(id_orgao IN (A) OR id_cargo IN (B1))`.
+    """
+    pais = _valores_inteiros(valores_pai)
+    filhos = _valores_inteiros(valores_filho)
+
+    if pais and filhos:
+        filtro_pai = f'{campo_pai}.in.({",".join(pais)})'
+        filtro_filho = f'{campo_filho}.in.({",".join(filhos)})'
+        return query.or_(f'{filtro_pai},{filtro_filho}')
+    if pais:
+        return query.in_(campo_pai, pais)
+    if filhos:
+        return query.in_(campo_filho, filhos)
+    return query
+
+
+def _selecionar_questoes_balanceadas(pool, quantidade, filtros_multivalor):
+    """Sorteia questões cobrindo os valores marcados em cada filtro.
+
+    Os filtros multivalorados chegam ao banco como `IN` (OR dentro da mesma
+    dimensão). Um `random.sample` uniforme sobre o pool combinado pode
+    concentrar a prova em um único ano/cargo quando esse valor tem muito mais
+    questões. Por isso, antes do preenchimento aleatório, cada valor
+    selecionado vira um grupo e a seleção escolhe uma questão de cada grupo
+    ainda descoberto — uma mesma questão pode cobrir vários grupos (por
+    exemplo, ano 2024 + cargo 1).
+
+    Depois da cobertura, as vagas restantes são preenchidas com `random.sample`
+    do pool que sobrou, preservando o sorteio e sem repetir questão.
+    """
+    if quantidade <= 0 or not pool:
+        return []
+
+    unicas = {}
+    for questao in pool:
+        id_questao = questao.get('id_questao')
+        if id_questao is not None and id_questao not in unicas:
+            unicas[id_questao] = questao
+    candidatas = list(unicas.values())
+
+    if quantidade >= len(candidatas):
+        random.shuffle(candidatas)
+        return candidatas
+
+    grupos = {}
+    for campo, valores in filtros_multivalor.items():
+        for valor in valores or []:
+            chave = (campo, str(valor))
+            membros = [
+                questao for questao in candidatas
+                if str(questao.get(campo)) == str(valor)
+            ]
+            if membros:
+                grupos[chave] = membros
+
+    cobertura_por_questao = {}
+    for chave, membros in grupos.items():
+        for questao in membros:
+            cobertura_por_questao.setdefault(questao['id_questao'], set()).add(chave)
+
+    chaves = list(grupos)
+    random.shuffle(chaves)
+    selecionadas = []
+    ids_selecionados = set()
+    cobertos = set()
+
+    while len(cobertos) < len(grupos) and len(selecionadas) < quantidade:
+        avancou = False
+        for chave in chaves:
+            if chave in cobertos:
+                continue
+            disponiveis = [
+                questao for questao in grupos[chave]
+                if questao['id_questao'] not in ids_selecionados
+            ]
+            if not disponiveis:
+                continue
+            questao = random.choice(disponiveis)
+            selecionadas.append(questao)
+            ids_selecionados.add(questao['id_questao'])
+            cobertos.update(cobertura_por_questao.get(questao['id_questao'], set()))
+            avancou = True
+            if len(selecionadas) >= quantidade:
+                break
+        if not avancou:
+            break
+
+    restantes = [
+        questao for questao in candidatas
+        if questao['id_questao'] not in ids_selecionados
+    ]
+    if len(selecionadas) < quantidade and restantes:
+        faltam = quantidade - len(selecionadas)
+        selecionadas.extend(random.sample(restantes, min(faltam, len(restantes))))
+
+    random.shuffle(selecionadas)
+    return selecionadas
+
+
 @simulado_bp.route('/aluno/simulados')
 @limiter.exempt
 @aluno_required
@@ -150,7 +276,8 @@ def gerar_simulado():
     f_tipos = request.form.getlist('tipos_questao[]')
 
     materias = request.form.getlist('materias[]')
-    topicos = request.form.getlist('topicos[]') 
+    topicos = request.form.getlist('topicos[]')
+    subtopicos = request.form.getlist('subtopicos[]')
     quantidades = request.form.getlist('quantidades[]')
     id_simulado = None
 
@@ -166,33 +293,55 @@ def gerar_simulado():
 
         questoes_selecionadas = []
         
-        for mat, top_str, qtd in zip(materias, topicos, quantidades):
+        for indice, (mat, qtd) in enumerate(zip(materias, quantidades)):
             qtd = int(qtd)
             if qtd <= 0: continue
 
-            query = supabase.table('view_questoes_completa').select('id_questao')
+            top_str = topicos[indice] if indice < len(topicos) else ''
+            sub_str = subtopicos[indice] if indice < len(subtopicos) else ''
+            ids_topicos = top_str.split(',') if top_str else []
+            ids_subtopicos = sub_str.split(',') if sub_str else []
+
+            query = (
+                supabase.table('view_questoes_completa')
+                .select(CAMPOS_SELECAO_SIMULADO)
+                .eq('status', 'publicada')
+            )
             
             if mat:
                 query = query.eq('id_materia', mat)
             
             if id_nivel: query = query.eq('id_nivel', id_nivel)
             if f_bancas: query = query.in_('id_banca', f_bancas)
-            if f_orgaos: query = query.in_('id_orgao', f_orgaos)
-            if f_cargos: query = query.in_('id_cargo', f_cargos)
+            query = _aplicar_filtro_hierarquico(
+                query, 'id_orgao', f_orgaos, 'id_cargo', f_cargos
+            )
             if f_anos: query = query.in_('ano', f_anos)
             if f_tipos: query = query.in_('tipo_questao', f_tipos)
-            
-            if top_str:
-                ids_topicos = top_str.split(',')
-                query = query.in_('id_topico', ids_topicos)
-                
-            res_questoes = safe_execute(query.limit(500))
+            query = _aplicar_filtro_hierarquico(
+                query, 'id_topico', ids_topicos, 'id_subtopico', ids_subtopicos
+            )
+
+            # O limite é uma amostra do universo filtrado: ordenar por
+            # `ordem_aleatoria` evita que o corte pegue sempre as primeiras
+            # linhas e elimine um ano/cargo inteiro do pool.
+            res_questoes = safe_execute(
+                query.order('ordem_aleatoria').limit(LIMITE_POOL_SIMULADO)
+            )
             pool_questoes = res_questoes.data or []
 
-            if len(pool_questoes) > qtd:
-                sorteadas = random.sample(pool_questoes, qtd)
-            else:
-                sorteadas = pool_questoes
+            filtros_multivalor = {
+                'ano': f_anos,
+                'id_banca': f_bancas,
+                'id_orgao': f_orgaos,
+                'id_cargo': f_cargos,
+                'tipo_questao': f_tipos,
+                'id_topico': ids_topicos,
+                'id_subtopico': ids_subtopicos,
+            }
+            sorteadas = _selecionar_questoes_balanceadas(
+                pool_questoes, qtd, filtros_multivalor
+            )
 
             for q in sorteadas:
                 questoes_selecionadas.append({

@@ -16,11 +16,7 @@
         </div>
         
         {# Botão agora persistente para manter consistência e evitar redundância com blocos vazios #}
-        <button class="btn btn-primary py-3 px-4 shadow-sm fw-bold border-0" 
-                style="border-radius: 12px; background: var(--premium-accent);"
-                data-bs-toggle="modal" data-bs-target="#modalCriarSimulado">
-            <i class="bi bi-plus-lg me-1"></i> Criar Meu Simulado
-        </button>
+        {{ ui.render_page_action('Criar Meu Simulado', icon='plus-lg', modal='#modalCriarSimulado') }}
     </div>
 
     <!-- Simulados da Comunidade -->

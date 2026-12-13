@@ -1,4 +1,5 @@
 {% extends "base_aluno.html" %}
+{% import 'macros/ui_components.html' as ui %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/flashcards.css') }}">
@@ -14,16 +15,19 @@
                 <h2 class="fw-bold mb-0" style="color: var(--texto-principal);">{{ categoria.nome_categoria }}</h2>
                 <p class="text-muted mb-0 small">{{ cards|length }} Cards criados</p>
             </div>
-            <button class="btn btn-primary ms-auto rounded-3 px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovoCard">
-                <i class="bi bi-plus-lg me-2"></i> Criar Novo Card
-            </button>
+            {{ ui.render_page_action('Criar Novo Card', icon='plus-lg', modal='#modalNovoCard', class_name='ms-auto') }}
         </div>
 
         <!-- Cards List -->
         <div class="row g-3">
             {% if not cards %}
-            <div class="col-12 text-center py-5">
-                <p class="text-muted">Nenhum card nesta categoria ainda.</p>
+            <div class="col-12">
+                {{ ui.render_empty_state(
+                    'journal-x',
+                    'Nenhum card nesta categoria',
+                    'Adicione seu primeiro card para começar a revisar este conteúdo.',
+                    compact=True
+                ) }}
             </div>
             {% endif %}
 

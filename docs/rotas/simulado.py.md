@@ -22,11 +22,11 @@ sequenceDiagram
     
     rect rgb(25, 25, 35)
         note over S: Varredura de Filtros por Matéria e Tópicos
-        S->>DB: Consultar view_questoes_completa (limit 500)
+        S->>DB: Consultar view_questoes_completa (publicadas, ordem aleatória, limit 500)
         DB-->>S: Retornar pool de questões candidatas
         
         alt Pool de Questões >= Quantidade Solicitada
-            note over S: Executa sorteio random.sample(pool, qtd)
+            note over S: Cobre cada valor marcado e completa com sorteio
             S->>DB: Salvar em 'simulados_questoes' (lote associativo)
             S-->>Aluno: Confirmar geração com sucesso!
         else Pool de Questões < Quantidade Solicitada e > 0
@@ -45,15 +45,23 @@ sequenceDiagram
 
 ## Motor de Sorteio e Filtros Avançados
 
-O sorteio baseia-se na visão SQL materializada `view_questoes_completa`, que consolida em uma única tabela todos os metadados de escolaridade, bancas, órgãos, cargos, tópicos e anos.
-O algoritmo Python executa as requisições em lote para cada par de Matéria/Tópico parametrizado, coletando um subconjunto de até 500 candidatos e reduzindo a massa por meio da função estocástica de alta performance do Python:
+O sorteio baseia-se na visão SQL materializada `view_questoes_completa`, que consolida em uma única tabela todos os metadados de escolaridade, bancas, órgãos, cargos, tópicos, subtópicos e anos. A geração considera apenas questões com `status = 'publicada'`.
+
+Dentro de cada dimensão de filtro, os valores marcados são combinados com `OR` (`.in_`); entre dimensões diferentes, a combinação é `AND`. Ou seja, marcar 2024 e 2025 significa "questões de 2024 **ou** 2025" que também atendam aos demais filtros. As requisições são feitas em lote para cada bloco de Matéria/Assunto, aceitando tópicos inteiros (`id_topico`) ou subassuntos específicos (`id_subtopico`).
+
+Nas árvores **ÓRGÃO/CARGO** e **TÓPICO/SUBTÓPICO**, pai e filho pertencem ao mesmo filtro: os nós marcados são combinados com `OR`. Assim, marcar um órgão inteiro e um cargo de outro órgão inclui os dois ramos; o mesmo vale para um tópico inteiro e um subtópico de outro tópico. Com `AND`, o segundo ramo seria descartado.
+
+O pool de até 500 candidatos é lido em `ordem_aleatoria`, para que o limite não corte sempre as primeiras linhas e elimine um ano/cargo inteiro do sorteio. Em seguida, a seleção é balanceada:
 
 ```python
-if len(pool_questoes) > qtd:
-    sorteadas = random.sample(pool_questoes, qtd)
-else:
-    sorteadas = pool_questoes
+# 1. cada valor marcado (ano, banca, órgão, cargo, tipo, tópico...) vira um grupo;
+# 2. a primeira fase escolhe questões até cobrir todos os grupos que têm candidatos;
+#    uma questão pode cobrir vários grupos (ex.: ano 2024 + cargo 1);
+# 3. as vagas restantes são preenchidas com random.sample do pool não escolhido.
+sorteadas = _selecionar_questoes_balanceadas(pool_questoes, qtd, filtros_multivalor)
 ```
+
+Assim, quando há quantidade suficiente, todos os valores marcados que possuem questões no pool aparecem no simulado; o restante continua aleatório. Se um valor não tiver questões compatíveis com os demais filtros, ele é simplesmente ignorado e as vagas são redistribuídas no preenchimento final.
 
 ---
 
@@ -105,7 +113,7 @@ não insere em `simulados_resultados` e não chama `ranking_simulado`.
 *   **Método**: `POST`
 *   **Segurança**: `@aluno_required`
 *   **Isenção de Rate Limits**: `@limiter.exempt`
-*   **Lógica**: Processa formulários com múltiplos vetores de restrição. Em caso de falhas sistêmicas ou problemas de rede com o banco durante as inserções em lote, captura a exceção em um bloco `try/except` que dispara uma rotina física de rollback apagando imediatamente a "capa" criada na tabela `simulados` para impedir registros órfãos ou inconsistentes na plataforma.
+*   **Lógica**: Processa formulários com múltiplos vetores de restrição (`bancas[]`, `orgaos[]`, `cargos[]`, `anos[]`, `tipos_questao[]`) e blocos alinhados de `materias[]`, `topicos[]`, `subtopicos[]` e `quantidades[]`; órgão/cargo e tópico/subtópico são nós das respectivas árvores e se combinam com `OR` entre si (o pai não anula um filho de outro ramo), enquanto dimensões independentes se combinam com `AND`. Somente questões publicadas entram no pool. A seleção cobre cada valor marcado que tenha questões e completa as vagas com sorteio aleatório, evitando que a prova inteira se concentre em um único ano/cargo/banca. Em caso de falhas sistêmicas ou problemas de rede com o banco durante as inserções em lote, captura a exceção em um bloco `try/except` que dispara uma rotina física de rollback apagando imediatamente a "capa" criada na tabela `simulados` para impedir registros órfãos ou inconsistentes na plataforma.
 
 ### 3. Interface de Execução (`/aluno/simulados/fazer/<id_simulado>`)
 *   **Método**: `GET`

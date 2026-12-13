@@ -23,23 +23,30 @@
 </div>
 {% endmacro %}
 
-{% macro render_empty_state(icon, title, description, btn_text=None, btn_target=None) %}
-<div class="col-12 text-center py-5 animate-premium-up">
-    <div class="premium-empty-state">
-        <i class="bi bi-{{ icon }} display-1 mb-4 text-muted opacity-25"></i>
-        <h4 class="fw-bold text-muted">{{ title }}</h4>
-        <p class="text-muted mx-auto mb-4" style="max-width: 450px;">{{ description }}</p>
-        {% if btn_text and btn_target %}
-        <button class="btn btn-primary px-4 py-2 border-0 shadow" 
-                style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);" 
-                {% if btn_target.startswith('#') %}
-                data-bs-toggle="modal" data-bs-target="{{ btn_target }}"
-                {% else %}
-                onclick="window.location.href='{{ btn_target }}'"
-                {% endif %}>
-            <i class="bi bi-plus-lg me-2"></i> {{ btn_text }}
-        </button>
-        {% endif %}
-    </div>
+{# Ação de página: mesmo tamanho, raio e vocabulário de cor em todo o aluno. #}
+{% macro render_page_action(label, icon=None, href=None, modal=None, variant='primary', class_name='') -%}
+{%- set classes = 'btn-page-action btn-page-action-' ~ variant -%}
+{%- if class_name -%}{%- set classes = classes ~ ' ' ~ class_name -%}{%- endif -%}
+{%- if href -%}
+<a href="{{ href }}" class="{{ classes }}">
+{%- else -%}
+<button type="button" class="{{ classes }}"{% if modal %} data-bs-toggle="modal" data-bs-target="{{ modal }}"{% endif %}>
+{%- endif -%}
+    {% if icon %}<i class="bi bi-{{ icon }}" aria-hidden="true"></i>{% endif %}
+    <span>{{ label }}</span>
+{%- if href %}</a>{% else %}</button>{% endif -%}
+{%- endmacro %}
+
+{# Estado vazio: mesmo cartão tracejado, tipografia e CTA em listas, grids e painéis. #}
+{% macro render_empty_state(icon, title, description, btn_text=None, btn_target=None, btn_icon='plus-lg', compact=False) -%}
+{%- set classes = 'ui-empty-state animate-premium-up' -%}
+{%- if compact -%}{%- set classes = classes ~ ' ui-empty-state-compact' -%}{%- endif -%}
+<div class="{{ classes }}">
+    <i class="bi bi-{{ icon }} ui-empty-state-icon" aria-hidden="true"></i>
+    <h4 class="ui-empty-state-title">{{ title }}</h4>
+    <p class="ui-empty-state-text">{{ description }}</p>
+    {% if btn_text and btn_target %}
+    {{ render_page_action(btn_text, icon=btn_icon, href=(btn_target if not btn_target.startswith('#') else None), modal=(btn_target if btn_target.startswith('#') else None), variant='primary', class_name='ui-empty-state-action') }}
+    {% endif %}
 </div>
-{% endmacro %}
+{%- endmacro %}

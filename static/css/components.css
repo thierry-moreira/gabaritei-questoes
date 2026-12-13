@@ -3,6 +3,187 @@
    Centralizamos aqui o CSS de macros e elementos compartilhados.
 */
 
+/* 0. AÇÕES DE PÁGINA (botão reutilizável) */
+.btn-page-action {
+    height: 34px;
+    padding: 0 0.95rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    color: var(--texto-principal);
+    font-family: var(--font-primary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease,
+        box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.btn-page-action i {
+    flex-shrink: 0;
+    font-size: 0.9rem;
+    line-height: 1;
+}
+
+.btn-page-action:hover {
+    text-decoration: none;
+    transform: translateY(-1px);
+}
+
+.btn-page-action:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.btn-page-action:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.btn-page-action-primary {
+    background-color: var(--primary-color);
+    color: #fff;
+    box-shadow: 0 1px 2px var(--primary-soft);
+}
+
+.btn-page-action-primary i {
+    color: #fff;
+}
+
+.btn-page-action-primary:hover {
+    background-color: var(--primary-color);
+    color: #fff;
+    box-shadow: 0 4px 14px var(--primary-border);
+}
+
+.btn-page-action-ghost {
+    background-color: var(--card-bg);
+    border-color: var(--border-color);
+    color: var(--texto-principal);
+}
+
+.btn-page-action-ghost i {
+    color: var(--accent-color);
+}
+
+.btn-page-action-ghost:hover {
+    background-color: var(--card-bg-elevated);
+    border-color: var(--primary-border);
+    color: var(--texto-principal);
+}
+
+[data-bs-theme="dark"] .btn-page-action-ghost {
+    box-shadow: none;
+}
+
+.btn-page-action:disabled,
+.btn-page-action.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.btn-page-action:disabled:hover,
+.btn-page-action.disabled:hover {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-page-action {
+        transition: none;
+    }
+
+    .btn-page-action:hover,
+    .btn-page-action:active {
+        transform: none;
+    }
+}
+
+/* 0.1 ESTADOS VAZIOS (cartão reutilizável) */
+.ui-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: clamp(2.5rem, 5vw, 4rem) 1.5rem;
+    border: 1px dashed var(--border-color);
+    border-radius: 16px;
+    background-color: var(--card-bg);
+    color: var(--texto-principal);
+    text-align: center;
+}
+
+.ui-empty-state-icon {
+    margin-bottom: 1rem;
+    color: var(--texto-secundario);
+    font-size: 3rem;
+    line-height: 1;
+    opacity: 0.4;
+}
+
+.ui-empty-state-title {
+    margin: 0 0 0.5rem;
+    color: var(--texto-principal);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.ui-empty-state-text {
+    max-width: 34rem;
+    margin: 0;
+    color: var(--texto-secundario);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+}
+
+.ui-empty-state-action {
+    margin-top: 1.25rem;
+}
+
+.ui-empty-state-compact {
+    padding: 2rem 1.25rem;
+}
+
+.ui-empty-state-compact .ui-empty-state-icon {
+    margin-bottom: 0.75rem;
+    font-size: 2.25rem;
+}
+
+.ui-empty-state-compact .ui-empty-state-title {
+    font-size: 1rem;
+}
+
+.ui-empty-state-compact .ui-empty-state-text {
+    font-size: 0.875rem;
+}
+
+.premium-grid > .ui-empty-state {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 575.98px) {
+    .ui-empty-state {
+        padding: 2.25rem 1.25rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-empty-state {
+        animation: none;
+        opacity: 1;
+    }
+}
+
 /* 1. METRIC CARDS (Cards de Estatistica) */
 .metric-card {
     position: relative;

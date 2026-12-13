@@ -55,63 +55,6 @@
     flex-wrap: wrap;
 }
 
-.btn-dash {
-    height: 34px;
-    padding: 0 1rem;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
-
-}
-
-.btn-dash i {
-    font-size: 0.8rem;
-    line-height: 1;
-}
-
-.btn-dash-ghost {
-    background: var(--card-bg);
-    border-color: var(--border-color);
-    color: var(--texto-principal);
-    box-shadow: 0 1px 2px rgba(38, 43, 39, 0.04);
-}
-
-.btn-dash-ghost i {
-    color: var(--primary-color);
-}
-
-.btn-dash-ghost:hover {
-    background: var(--card-bg-elevated);
-    border-color: var(--primary-border);
-    color: var(--texto-principal);
-}
-
-.btn-dash-primary {
-    background: var(--primary-color);
-    color: #ffffff;
-    box-shadow: 0 1px 2px rgba(38, 43, 39, 0.08);
-}
-
-.btn-dash-primary:hover {
-    background: var(--primary-hover);
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-.btn-dash-primary:active {
-    transform: scale(0.98);
-}
-
-.btn-dash:focus-visible,
 .chart-range-btn:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
@@ -222,7 +165,7 @@
         width: 100%;
     }
 
-    .btn-dash {
+    .dash-actions .btn-page-action {
         flex: 1 1 0;
     }
 
@@ -240,13 +183,12 @@
         flex-direction: column;
     }
 
-    .btn-dash {
+    .dash-actions .btn-page-action {
         width: 100%;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .btn-dash,
     .chart-range-btn {
         transition: none;
     }

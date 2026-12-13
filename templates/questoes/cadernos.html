@@ -35,17 +35,9 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
             {% if not pasta_atual %}
-                <button class="btn btn-warning d-flex align-items-center gap-2 px-4 py-2 shadow-sm border-0"
-                        style="border-radius: 12px; font-weight: 600;"
-                        data-bs-toggle="modal" data-bs-target="#modalNovaPasta">
-                    <i class="bi bi-folder-plus"></i> Nova Pasta
-                </button>
+                {{ ui.render_page_action('Nova Pasta', icon='folder-plus', modal='#modalNovaPasta') }}
             {% endif %}
-            <button class="btn btn-primary d-flex align-items-center gap-2 px-4 py-2 shadow-sm border-0"
-                    style="border-radius: 12px; font-weight: 600; background: var(--premium-accent);"
-                    data-bs-toggle="modal" data-bs-target="#modalGerarCaderno">
-                <i class="bi bi-plus-lg"></i> Novo Caderno
-            </button>
+            {{ ui.render_page_action('Novo Caderno', icon='plus-lg', modal='#modalGerarCaderno', variant='primary') }}
         </div>
     </div>
     {% if not pasta_atual and pastas %}
@@ -84,7 +76,7 @@
             </div>
         </div>
     {% endif %}
-    <div class="premium-grid" id="cadernosGrid">
+    <div class="premium-grid">
         {% if cadernos or pastas %}
             {% for c in cadernos %}
                 {% set meta_caderno = 'Criado em: ' ~ c.criado_em[:10] %}

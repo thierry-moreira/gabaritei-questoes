@@ -9,24 +9,111 @@ document.addEventListener('DOMContentLoaded', function() {
         if (e.target.classList.contains('check-orgao-pai-sim')) {
             const paiValue = e.target.value;
             const isChecked = e.target.checked;
+            e.target.indeterminate = false;
             document.querySelectorAll(`.check-cargo-filho-sim[data-pai="${paiValue}"]`).forEach(filho => {
                 filho.checked = isChecked;
             });
         }
+
+        if (e.target.classList.contains('check-cargo-filho-sim')) {
+            const paiValue = e.target.dataset.pai;
+            const pai = document.querySelector(`.check-orgao-pai-sim[value="${paiValue}"]`);
+            if (!pai) return;
+            const filhos = [...document.querySelectorAll(`.check-cargo-filho-sim[data-pai="${paiValue}"]`)];
+            const marcados = filhos.filter(filho => filho.checked).length;
+            pai.checked = marcados === filhos.length;
+            pai.indeterminate = marcados > 0 && marcados < filhos.length;
+        }
     });
+
+    // Toda a linha do filtro alterna o checkbox, inclusive as opções
+    // dinâmicas de assunto/subassunto, que são criadas depois do load.
+    // A fase de captura garante o clique mesmo com o stopPropagation do dropdown.
+    document.addEventListener('click', function(event) {
+        const item = event.target.closest('#modalCriarSimulado .item-filtro');
+        if (!item || event.target.closest('input, label, a, button')) return;
+        const input = item.querySelector('input[type="checkbox"]');
+        if (!input) return;
+        input.checked = !input.checked;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
 });
 
+let sequenciaArvoreAssuntos = 0;
+
 /**
- * Busca tópicos/assuntos via API quando uma matéria é selecionada no modal
+ * Cria uma linha de checkbox da árvore de assuntos.
+ */
+function criarItemArvoreAssunto({ valor, id, texto, inputClass, labelClass, dataPai }) {
+    const item = document.createElement('div');
+    item.className = 'form-check item-filtro';
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = `form-check-input ${inputClass}`;
+    input.value = String(valor);
+    input.id = id;
+    if (dataPai !== undefined) input.dataset.pai = String(dataPai);
+
+    const label = document.createElement('label');
+    label.className = `form-check-label ${labelClass}`;
+    label.htmlFor = id;
+    label.textContent = texto;
+
+    item.append(input, label);
+    return item;
+}
+
+/**
+ * Sincroniza os campos ocultos e o resumo do botão com a árvore marcada.
+ * O tópico marcado representa o grupo inteiro; nesse caso os subtópicos
+ * ficam visivelmente marcados, mas viajam apenas como `id_topico`.
+ */
+function atualizarArvoreAssuntos(menuTopicos, btnTopicos, hiddenTopicos, hiddenSubtopicos) {
+    const topicos = [...menuTopicos.querySelectorAll('.check-topico-sim')];
+    const subtopicos = [...menuTopicos.querySelectorAll('.check-subtopico-sim')];
+    const master = menuTopicos.querySelector('.check-todos-sim');
+
+    const topicosMarcados = topicos.filter((topico) => topico.checked);
+    const subtopicosMarcados = subtopicos.filter((subtopico) => {
+        if (!subtopico.checked) return false;
+        return !topicosMarcados.some((topico) => topico.value === subtopico.dataset.pai);
+    });
+
+    hiddenTopicos.value = topicosMarcados.map((topico) => topico.value).join(',');
+    hiddenSubtopicos.value = subtopicosMarcados.map((subtopico) => subtopico.value).join(',');
+
+    if (master) {
+        const total = topicos.length + subtopicos.length;
+        const marcados = topicos.filter((topico) => topico.checked).length
+            + subtopicos.filter((subtopico) => subtopico.checked).length;
+        master.checked = total > 0 && marcados === total;
+        master.indeterminate = marcados > 0 && marcados < total;
+    }
+
+    const selecionados = topicosMarcados.length + subtopicosMarcados.length;
+    if (selecionados === 0) {
+        btnTopicos.textContent = 'Selecionar Todos';
+    } else if (topicosMarcados.length === topicos.length && subtopicosMarcados.length === 0) {
+        btnTopicos.textContent = 'Todo o Edital';
+    } else {
+        btnTopicos.textContent = `${selecionados} selecionado${selecionados > 1 ? 's' : ''}`;
+    }
+}
+
+/**
+ * Busca tópicos e subtópicos via API quando uma matéria é selecionada no modal.
  */
 async function carregarTopicosSimulado(selectElement) {
     const row = selectElement.closest('.bloco-materia');
     const btnTopicos = row.querySelector('.btn-topicos');
     const menuTopicos = row.querySelector('.menu-topicos');
     const hiddenTopicos = row.querySelector('.hidden-topicos');
+    const hiddenSubtopicos = row.querySelector('.hidden-subtopicos');
     const idMateria = selectElement.value;
 
     hiddenTopicos.value = '';
+    hiddenSubtopicos.value = '';
     btnTopicos.textContent = 'Carregando...';
     btnTopicos.disabled = true;
     menuTopicos.innerHTML = '<li><span class="text-muted small px-2"><i class="bi bi-hourglass-split"></i> Buscando...</span></li>';
@@ -39,15 +126,18 @@ async function carregarTopicosSimulado(selectElement) {
     }
 
     try {
-        const response = await fetch(`/api/topicos/${idMateria}`);
+        const response = await fetch('/api/get_assuntos_cascata', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids_materias: [idMateria] })
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
         const topicos = await response.json();
-        
-        // Ordenar tópicos em ordem alfabética
-        topicos.sort((a, b) => a.nome_topico.localeCompare(b.nome_topico));
+        topicos.sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || '')));
 
-        menuTopicos.innerHTML = ''; 
+        menuTopicos.innerHTML = '';
 
-        
         if (topicos.length === 0) {
             btnTopicos.textContent = 'Todos os Assuntos';
             menuTopicos.innerHTML = '<li><span class="text-muted small px-2">Nenhum assunto específico cadastrado.</span></li>';
@@ -58,59 +148,92 @@ async function carregarTopicosSimulado(selectElement) {
         btnTopicos.textContent = 'Selecionar Todos';
         btnTopicos.disabled = false;
 
-        const masterId = `master_sim_${idMateria}_${Math.random().toString(36).substr(2, 5)}`;
+        const sufixo = `sim_${++sequenciaArvoreAssuntos}`;
         const liMaster = document.createElement('li');
         liMaster.className = 'px-2 py-1 border-bottom';
-        liMaster.innerHTML = `
-            <div class="form-check item-filtro" style="cursor: pointer; padding: 8px 12px; border-radius: 8px;">
-                <input class="form-check-input check-todos-sim" type="checkbox" id="${masterId}">
-                <label class="form-check-label small fw-bold text-primary w-100" for="${masterId}">Marcar Todo o Edital</label>
-            </div>
-        `;
+        liMaster.appendChild(criarItemArvoreAssunto({
+            valor: '',
+            id: `master_${sufixo}`,
+            texto: 'Marcar Todo o Edital',
+            inputClass: 'check-todos-sim',
+            labelClass: 'small fw-bold text-primary'
+        }));
         menuTopicos.appendChild(liMaster);
 
-        topicos.forEach(t => {
-            const uniqueId = `sim_t${t.id_topico}_${Math.random().toString(36).substr(2, 5)}`;
+        topicos.forEach((topico) => {
             const li = document.createElement('li');
             li.className = 'px-2 py-1 border-bottom';
-            li.innerHTML = `
-                <div class="form-check item-filtro" style="cursor: pointer; padding: 8px 12px; border-radius: 8px;">
-                    <input class="form-check-input check-topico-sim" type="checkbox" value="${t.id_topico}" id="${uniqueId}">
-                    <label class="form-check-label small w-100 d-block" for="${uniqueId}">${t.nome_topico}</label>
-                </div>
-            `;
+
+            li.appendChild(criarItemArvoreAssunto({
+                valor: topico.id,
+                id: `topico_${topico.id}_${sufixo}`,
+                texto: String(topico.nome || ''),
+                inputClass: 'check-topico-sim',
+                labelClass: 'small fw-bold'
+            }));
+
+            const subtopicos = Array.isArray(topico.subtopicos) ? topico.subtopicos.slice() : [];
+            subtopicos.sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || '')));
+
+            if (subtopicos.length > 0) {
+                const filhos = document.createElement('div');
+                filhos.className = 'assunto-subtopicos';
+                subtopicos.forEach((subtopico) => {
+                    filhos.appendChild(criarItemArvoreAssunto({
+                        valor: subtopico.id,
+                        id: `subtopico_${subtopico.id}_${sufixo}`,
+                        texto: String(subtopico.nome || ''),
+                        inputClass: 'check-subtopico-sim',
+                        labelClass: 'small text-muted',
+                        dataPai: topico.id
+                    }));
+                });
+                li.appendChild(filhos);
+            }
+
             menuTopicos.appendChild(li);
         });
 
-        const checkboxes = menuTopicos.querySelectorAll('.check-topico-sim');
+        const checkboxesTopicos = [...menuTopicos.querySelectorAll('.check-topico-sim')];
+        const checkboxesSubtopicos = [...menuTopicos.querySelectorAll('.check-subtopico-sim')];
         const masterCheckbox = liMaster.querySelector('.check-todos-sim');
 
         masterCheckbox.addEventListener('change', function() {
-            checkboxes.forEach(chk => chk.checked = this.checked);
-            atualizarContagemSim(checkboxes, btnTopicos, hiddenTopicos);
+            [...checkboxesTopicos, ...checkboxesSubtopicos].forEach((checkbox) => {
+                checkbox.checked = this.checked;
+                checkbox.indeterminate = false;
+            });
+            atualizarArvoreAssuntos(menuTopicos, btnTopicos, hiddenTopicos, hiddenSubtopicos);
         });
 
-        checkboxes.forEach(chk => {
-            chk.addEventListener('change', () => {
-                if (!chk.checked) masterCheckbox.checked = false;
-                const todosMarcados = Array.from(checkboxes).every(c => c.checked);
-                if (todosMarcados) masterCheckbox.checked = true;
-                atualizarContagemSim(checkboxes, btnTopicos, hiddenTopicos);
+        checkboxesTopicos.forEach((pai) => {
+            pai.addEventListener('change', function() {
+                menuTopicos.querySelectorAll(`.check-subtopico-sim[data-pai="${this.value}"]`).forEach((filho) => {
+                    filho.checked = this.checked;
+                });
+                pai.indeterminate = false;
+                atualizarArvoreAssuntos(menuTopicos, btnTopicos, hiddenTopicos, hiddenSubtopicos);
             });
         });
 
+        checkboxesSubtopicos.forEach((filho) => {
+            filho.addEventListener('change', function() {
+                const pai = menuTopicos.querySelector(`.check-topico-sim[value="${this.dataset.pai}"]`);
+                if (pai) {
+                    const irmaos = [...menuTopicos.querySelectorAll(`.check-subtopico-sim[data-pai="${this.dataset.pai}"]`)];
+                    const marcados = irmaos.filter((irmao) => irmao.checked).length;
+                    pai.checked = marcados === irmaos.length;
+                    pai.indeterminate = marcados > 0 && marcados < irmaos.length;
+                }
+                atualizarArvoreAssuntos(menuTopicos, btnTopicos, hiddenTopicos, hiddenSubtopicos);
+            });
+        });
+
+        atualizarArvoreAssuntos(menuTopicos, btnTopicos, hiddenTopicos, hiddenSubtopicos);
     } catch (error) {
-        console.error("Erro ao carregar tópicos:", error);
+        console.error('Erro ao carregar assuntos:', error);
         btnTopicos.textContent = 'Erro ao carregar';
     }
-}
-
-function atualizarContagemSim(checkboxes, btnTopicos, hiddenTopicos) {
-    const selecionados = Array.from(checkboxes).filter(c => c.checked).map(c => c.value);
-    hiddenTopicos.value = selecionados.join(',');
-    if (selecionados.length === 0) btnTopicos.textContent = 'Selecionar Todos';
-    else if (selecionados.length === checkboxes.length) btnTopicos.textContent = 'Todo o Edital';
-    else btnTopicos.textContent = `${selecionados.length} selecionados`;
 }
 
 /**
@@ -125,6 +248,7 @@ window.adicionarMateria = function() {
     novoBloco.querySelector('input[type="number"]').value = '5';
     novoBloco.querySelector('.select-materia').value = '';
     novoBloco.querySelector('.hidden-topicos').value = '';
+    novoBloco.querySelector('.hidden-subtopicos').value = '';
     
     const btnTopicos = novoBloco.querySelector('.btn-topicos');
     btnTopicos.innerHTML = 'Todos os assuntos';
