@@ -27,6 +27,8 @@ TEXTO_COMENTARIO_MAX = 1000
 # sublinhado. `\w` em str já cobre Unicode; nada de <, >, aspas, &, barras etc.
 _RE_USERNAME = re.compile(r"^[\w .-]+$", re.UNICODE)
 _RE_CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+_RE_DATA_OFENSIVA = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
+
 
 _TERMOS_IMPROPRIOS = (
     "porra", "caralho", "merda", "puta", "putaria", "putinha", "putas", "putona",
@@ -177,7 +179,10 @@ def calcular_ofensiva_usuario(user_id):
         for r in res.data:
             try:
                 data_str = r['criado_em'][:19].replace('T', ' ')
-                dt_utc = datetime.strptime(data_str, '%Y-%m-%d %H:%M:%S')
+                if _RE_DATA_OFENSIVA.fullmatch(data_str):
+                    dt_utc = datetime.fromisoformat(data_str)
+                else:
+                    dt_utc = datetime.strptime(data_str, '%Y-%m-%d %H:%M:%S')
                 dt_brasilia = dt_utc - timedelta(hours=3)
                 datas_resolvidas.append(dt_brasilia.date())
             except:

@@ -31,7 +31,7 @@ O módulo `utils.py` é o núcleo de inteligência auxiliar, segurança e utilit
 - **Propósito**: Algoritmo de cálculo de ofensiva (Streak - dias consecutivos de estudos).
 - **Lógica**: 
   1. Busca o histórico de respostas do usuário ordenado por data descendente.
-  2. Converte os timestamps originais em UTC para a data correspondente do fuso horário brasileiro (UTC-3).
+  2. Converte os timestamps originais em UTC para a data correspondente do fuso horário brasileiro (UTC-3). O formato ISO padrão usa o fast path de `datetime.fromisoformat`; formatos legados continuam aceitos pelo fallback com `datetime.strptime`, e registros inválidos são ignorados. A consulta, a ordenação e o cálculo da sequência não foram alterados.
   3. Agrupa e elimina duplicidades de datas (o aluno respondeu várias questões no mesmo dia).
   4. Inicia uma contagem a partir de hoje (ou de ontem se hoje ainda não foi respondido) e verifica a existência de registros sequenciais decrescentes de 1 em 1 dia.
   5. Retorna o total de dias ininterruptos obtidos.

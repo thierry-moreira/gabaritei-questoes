@@ -47,11 +47,11 @@ def area_do_aluno():
 
     try:
         # 1. BUSCAR TOTAIS
-        query_total = supabase.table("historico_respostas").select("*", count=CountMethod.exact).eq("id_usuario", str(user_id))
+        query_total = supabase.table("historico_respostas").select("*", count=CountMethod.exact, head=True).eq("id_usuario", str(user_id))
         res_total = safe_execute(query_total)
         total_resolvidas = res_total.count if res_total.count else 0
 
-        query_acertos = supabase.table("historico_respostas").select("*", count=CountMethod.exact).eq("id_usuario", str(user_id)).eq("is_correct", True)
+        query_acertos = supabase.table("historico_respostas").select("*", count=CountMethod.exact, head=True).eq("id_usuario", str(user_id)).eq("is_correct", True)
         res_acertos = safe_execute(query_acertos)
         acertos = res_acertos.count if res_acertos.count else 0
 
@@ -92,13 +92,22 @@ def area_do_aluno():
             dia_calc = (datetime.now(fuso_br) - timedelta(days=i)).strftime('%d/%m')
             dados_grafico[dia_calc] = {'acertos': 0, 'erros': 0}
 
+        # --- NOVAS MÉTRICAS PARA O DASHBOARD PREMIUM ---
+        hoje_resolvidas = 0
+        semana_atual_count = 0
+        semana_anterior_count = 0
+
+        sete_dias_atras = hoje_br - timedelta(days=7)
+        quatorze_dias_atras = hoje_br - timedelta(days=14)
+
         for item in historico:
             data_iso = item.get('criado_em') # type: ignore
+            dt_utc = datetime.fromisoformat(item['criado_em'].replace('Z', '+00:00')) # type: ignore
+            dt_br = dt_utc.astimezone(fuso_br)
+
             if data_iso:
-                dt_utc = datetime.fromisoformat(data_iso.replace('Z', '+00:00')) # type: ignore
-                dt_br = dt_utc.astimezone(fuso_br) 
                 dia_formatado = dt_br.strftime('%d/%m')
-                
+
                 # Se a data estiver nos últimos 30 dias, ele soma!
                 if dia_formatado in dados_grafico:
                     if item.get('is_correct') is True: # type: ignore
@@ -106,30 +115,19 @@ def area_do_aluno():
                     elif item.get('is_correct') is False: # type: ignore
                         dados_grafico[dia_formatado]['erros'] += 1
 
+            dt_br_date = dt_br.date()
+            if dt_br_date == hoje_br:
+                hoje_resolvidas += 1
+
+            if dt_br_date > sete_dias_atras:
+                semana_atual_count += 1
+            elif quatorze_dias_atras < dt_br_date <= sete_dias_atras:
+                semana_anterior_count += 1
+
         # Prepara as listas isoladas para o Chart.js no template
         labels_grafico = list(dados_grafico.keys())
         dados_acertos = [d['acertos'] for d in dados_grafico.values()]
         dados_erros = [d['erros'] for d in dados_grafico.values()]
-
-        # --- NOVAS MÉTRICAS PARA O DASHBOARD PREMIUM ---
-        hoje_resolvidas = 0
-        semana_atual_count = 0
-        semana_anterior_count = 0
-        
-        sete_dias_atras = hoje_br - timedelta(days=7)
-        quatorze_dias_atras = hoje_br - timedelta(days=14)
-
-        for item in historico:
-            dt_utc = datetime.fromisoformat(item['criado_em'].replace('Z', '+00:00')) # type: ignore
-            dt_br = dt_utc.astimezone(fuso_br).date()
-            
-            if dt_br == hoje_br:
-                hoje_resolvidas += 1
-            
-            if dt_br > sete_dias_atras:
-                semana_atual_count += 1
-            elif quatorze_dias_atras < dt_br <= sete_dias_atras:
-                semana_anterior_count += 1
 
         # Cálculo de evolução
         if semana_anterior_count > 0:

@@ -39,10 +39,14 @@ caminho_do_projeto\tests\
 ├── test_resumos.py        # Testes do painel de resumos por matéria e exclusão
 ├── test_feedback_ia.py    # Reporte de problemas em respostas da IA (triagem no painel admin)
 ├── test_legislacao.py     # Contexto legislativo (RAG leve): recuperação fail-open e blocos de prompt
-└── test_provedores_ia.py  # Camada BYOK: provedores, banco local, pings e fallback de parâmetros
+├── test_provedores_ia.py  # Camada BYOK: provedores, banco local, pings e fallback de parâmetros
+└── perf_guard\            # Oráculos de equivalência das otimizações de performance
+    ├── test_ofensiva.py
+    ├── test_alternativas_lote.py
+    └── test_painel_metricas.py
 ```
 
-No estado atual a suíte soma **162 testes**, executados com `python -m unittest discover -s tests`.
+No estado atual a suíte soma **290 testes**, executados com `python -m unittest discover -s tests`.
 
 ### 1. Modelos (`test_modelos.py`)
 Valida o comportamento das classes de dados (representando tabelas e registros do Supabase), garantindo consistência na modelagem e lógica interna.
@@ -254,6 +258,22 @@ self.assertTrue(dados_retorno.get('success'))
 
 ---
 
+### 15. Guards de performance (`perf_guard/`)
+
+Reúne 9 testes de caracterização criados antes das otimizações de performance. Eles usam o comportamento anterior como oráculo e não acessam banco ou rede:
+
+- `test_ofensiva.py`: sequências, lacunas, duplicados, datas futuras, virada de fuso, formatos legados e entradas inválidas do cálculo global de ofensiva;
+- `test_alternativas_lote.py`: conteúdo e ordenação das alternativas agrupadas em lote, questões sem alternativas e páginas vazias;
+- `test_painel_metricas.py`: equivalência das métricas do painel, limites de semana, gráfico de 30 dias, lacunas, duplicados e fallback para datas inválidas.
+
+Para executar apenas esses guards:
+
+```powershell
+venv\Scripts\python.exe -m unittest discover -s tests\perf_guard -t . -v
+```
+
+---
+
 ## 🚀 Como Executar a Suíte de Testes
 
 ### 🖥️ No Windows (Console Nativo)
@@ -277,7 +297,7 @@ python -m unittest tests/test_auth.py
 ```
 
 > [!NOTE]
-> O comando canônico é `unittest`. `pytest tests -q` falha na **coleta** de `tests/test_provedores_ia.py`: a função `testar_chave` (importada de `provedores_ia.py`) começa com `test` e o pytest tenta tratá-la como caso de teste, pedindo fixtures para os parâmetros `provedor`, `chave` e `modelo`. Isso não indica falha da suíte — com `unittest` os 162 testes passam.
+> O comando canônico é `unittest`. `pytest tests -q` falha na **coleta** de `tests/test_provedores_ia.py`: a função `testar_chave` (importada de `provedores_ia.py`) começa com `test` e o pytest tenta tratá-la como caso de teste, pedindo fixtures para os parâmetros `provedor`, `chave` e `modelo`. Isso não indica falha da suíte — com `unittest` os 290 testes passam.
 
 ---
 

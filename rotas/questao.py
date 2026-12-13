@@ -339,10 +339,21 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
                 qid = c['id_questao']
                 contagens[qid] = contagens.get(qid, 0) + 1
 
+    alternativas_por_questao = {}
+    if ids_da_pagina:
+        res_alt = safe_execute(
+            supabase.table("alternativas_questao")
+            .select("*")
+            .in_("id_questao", ids_da_pagina)
+            .order("letra")
+        )
+        for alternativa in res_alt.data or []:
+            alternativas_por_questao.setdefault(
+                alternativa['id_questao'], []
+            ).append(alternativa)
+
     for q in questoes:
-        query_alt = supabase.table("alternativas_questao").select("*").eq("id_questao", q['id_questao']).order("letra")
-        res_alt = safe_execute(query_alt)
-        q['alternativas_questao'] = res_alt.data or []
+        q['alternativas_questao'] = alternativas_por_questao.get(q['id_questao'], [])
         q['total_comentarios'] = contagens.get(q['id_questao'], 0)
 
     if ids_da_pagina:

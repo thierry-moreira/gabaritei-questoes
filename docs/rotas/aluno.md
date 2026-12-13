@@ -33,8 +33,8 @@ Todos os cálculos de data usam o fuso oficial de **Brasília (UTC-3)**, indepen
 *   **Método**: `GET`
 *   **Segurança**: `@aluno_required` + `@limiter.exempt`
 *   **Consultas**:
-    1.  total de respostas do aluno (`historico_respostas`, `count=exact`);
-    2.  total de acertos (`is_correct = true`);
+    1.  total de respostas do aluno (`historico_respostas`, `count=exact` com `head=True`, sem baixar as linhas);
+    2.  total de acertos (`is_correct = true`, também com `count=exact` e `head=True`);
     3.  histórico com `criado_em` + `is_correct` (limite de 50.000 linhas) para gráfico e ofensiva.
 *   **Métricas calculadas**:
     *   **Taxa de acerto**: `round(acertos / total * 100)`, ou `0` sem histórico;
@@ -43,6 +43,7 @@ Todos os cálculos de data usam o fuso oficial de **Brasília (UTC-3)**, indepen
     *   **Hoje**: questões resolvidas na data atual de Brasília;
     *   **Evolução semanal**: compara os últimos 7 dias com os 7 anteriores; sem semana anterior, usa `semana_atual * 100`;
     *   **Nível de performance**: `Alto Desempenho` (≥80%), `Bom Desempenho` (≥60%), `Desempenho Regular` (≥40%) ou `Precisa de Foco`.
+*   **Processamento do histórico**: a ofensiva usa um loop próprio; o gráfico de 30 dias e as métricas diária/semanais compartilham uma segunda conversão de timestamp por registro, eliminando a terceira conversão que existia anteriormente.
 *   **Resiliência**: qualquer exceção no bloco é logada no terminal e o template é renderizado com zeros (`total_resolvidas=0`, `taxa_acerto=0`, listas vazias), exibindo flash de instabilidade em vez de erro 500.
 
 ---
@@ -86,12 +87,13 @@ Todos os cálculos de data usam o fuso oficial de **Brasília (UTC-3)**, indepen
 
 ## Validação e Testes
 
-A cobertura está em `tests/test_aluno_questoes.py`:
+A cobertura principal está em `tests/test_aluno_questoes.py`, complementada pelos oráculos de `tests/perf_guard/test_painel_metricas.py`:
 
 *   `/aluno/painel` com ofensiva em Brasília, agregação por data e taxas de acerto;
 *   `/aluno/dashboard_detalhado` com histórico vazio (redirect) e com dados (melhor matéria, pontos de atenção);
 *   `/aluno/questoes` com filtro de status padrão `todas` e `nao_respondidas` explícito;
-*   resolução de questões e streak via `/aluno/responder`; o endpoint legado `/api/responder` também é coberto e calcula `is_correct` no servidor (F-08), ignorando esse campo quando enviado pelo cliente.
+*   resolução de questões e streak via `/aluno/responder`; o endpoint legado `/api/responder` também é coberto e calcula `is_correct` no servidor (F-08), ignorando esse campo quando enviado pelo cliente;
+*   equivalência das métricas após a consolidação das conversões de timestamp, incluindo limites de semana, gráfico de 30 dias, lacunas, duplicados e fallback de data inválida em `tests/perf_guard/test_painel_metricas.py`.
 
 ```powershell
 venv\Scripts\python.exe -m unittest tests.test_aluno_questoes -v
