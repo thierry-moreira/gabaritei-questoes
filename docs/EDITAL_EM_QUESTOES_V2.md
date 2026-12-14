@@ -88,3 +88,53 @@ funcional aprovado continua sendo a referência de produto.
   transação e termina em `rollback`.
 - Testes da fase: `tests/edital/test_repo_fase1.py`. Suíte completa após a
   fase: 312 testes, todos passando.
+
+## Fase 2 — Motor adaptativo e casos de uso
+
+- A configuração numérica fica em `services/edital_config.py`. O motor
+  (`services/edital_algoritmo.py`) é puro: não importa Flask, Supabase nem o
+  repositório. Aleatoriedade (`rng`) e relógio (`agora`) são injetáveis para
+  deixar testes e simulações determinísticos.
+- Importância: peso manual quando presente; caso contrário, incidência
+  histórica com suavização de Laplace (`alfa = 1`). Sem peso manual nem
+  incidência, a divisão é uniforme. O resultado é normalizado em 0..100 e soma
+  100; a diferença de arredondamento vai para o maior item.
+- Meta dinâmica do tópico: `round(10 + (100 - taxa) * 0,25)`, limitada a 5..30,
+  com tópico novo valendo 20. A meta nunca pede mais questões do que restam no
+  banco; tópico sem questões publicadas tem meta zero.
+- `dominado` exige acerto ≥ 80%, mínimo de tentativas `min(10, total)` e
+  cobertura ≥ 80% do banco. `banco_esgotado` é apenas
+  `resolvidas >= total_questoes`. Os estados expostos são `sem_questoes`,
+  `sem_tentativas`, `em_estudo`, `dominado` e `banco_esgotado`; conclusão é
+  sempre resolvidas/total (percentual real, não a meta).
+- Revisão espaçada: erro volta em 3 dias, acerto é retido por 7 dias. O rótulo
+  de prioridade usa as faixas do dashboard: alta ≥ 80, média ≥ 50.
+- Cotas do ciclo por matéria:
+  `score = importancia * (0,5 + 0,5 * (1 - taxa)) * (0,5 + 0,5 * (1 - cobertura))`.
+  A distribuição é inteira, com mínimo de 1 para matéria elegível, teto na
+  capacidade do banco e redistribuição quando uma matéria esgota. Matéria com
+  todos os tópicos concluídos fica inelegível. O ciclo padrão tem 40 questões.
+- Sessão mista entrega 60% prioridade / 20% revisão / 20% cobertura, questão a
+  questão. Cotas por papel e intercalação usam smooth weighted round-robin; se
+  um papel está vazio, os demais absorvem as vagas. Uma questão repetida entre
+  papéis fica no primeiro (prioridade > revisão > cobertura).
+- Foco por matéria/tópico filtra as três listas. Se o foco não tiver questões,
+  a sessão cai para o edital inteiro e sinaliza `foco_vazio`. Se nada estiver
+  vencido, o motor força uma revisão consultando o pool com intervalos zero e
+  sinaliza `revisao_forcada`.
+- `services/edital_service.py` expõe `listar_editais`, `obter_painel`,
+  `calcular_plano_ciclo`, `montar_sessao` e `registrar_resposta`. O repositório
+  é injetável (`repo=`), a posse do edital é checada antes das RPCs e os erros
+  de domínio são `EditalNaoEncontrado` e `DadosEditalInvalidos`. Nenhum módulo
+  de serviço importa Flask.
+- `obter_painel` combina `fn_edital_desempenho` e `fn_edital_incidencia`,
+  normaliza importância, calcula estados/meta e devolve matérias, tópicos,
+  ranking e totais prontos para os templates. O painel não grava nada.
+- `calcular_plano_ciclo` apenas simula as cotas; a gravação do ciclo e a UI de
+  estudo continuam nas próximas fases. `registrar_resposta` valida IDs e
+  `request_id` antes de delegar à RPC transacional/idempotente da Fase 1.
+- Testes da fase: `tests/edital/test_algoritmo.py` (funções puras) e
+  `tests/edital/test_service.py` (casos de uso com repositório fake). Suíte
+  completa após a fase: 376 testes, todos passando.
+- As rotas do edital ainda usam o fluxo legado; a troca para o serviço e os
+  templates novos ficam para a fase de UI.

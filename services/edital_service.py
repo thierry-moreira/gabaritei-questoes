@@ -1,0 +1,593 @@
+"""Casos de uso do Edital em Questões v2.
+
+As rotas devem falar com este módulo, não com as RPCs. Aqui ficam a
+orquestração entre repositório e motor puro, a validação de entrada e os
+formatos estáveis para os templates.
+
+A dependência do repositório é injetável (`repo=`), o que permite testar os
+casos de uso sem banco. Nenhuma função importa Flask.
+"""
+
+from __future__ import annotations
+
+import uuid as uuidlib
+from datetime import datetime, timezone
+from typing import Any, Mapping, Sequence
+
+from repositories import edital_repo
+from services import edital_algoritmo as algo
+from services import edital_config as cfg
+
+
+class EditalNaoEncontrado(RuntimeError):
+    """O edital não existe ou não pertence ao aluno."""
+
+
+class DadosEditalInvalidos(ValueError):
+    """Parâmetro inválido para uma operação do edital."""
+
+
+def _repo(repo=None):
+    return repo or edital_repo
+
+
+def _inteiro_positivo(valor: Any, campo: str) -> int:
+    if isinstance(valor, bool) or valor is None:
+        raise DadosEditalInvalidos(f"{campo} inválido")
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise DadosEditalInvalidos(f"{campo} inválido") from exc
+    if numero <= 0:
+        raise DadosEditalInvalidos(f"{campo} inválido")
+    return numero
+
+
+def _lista(valor: Any) -> list:
+    return list(valor) if isinstance(valor, (list, tuple)) else []
+
+
+def _dicionario(valor: Any) -> dict:
+    return dict(valor) if isinstance(valor, Mapping) else {}
+
+
+def _agora(agora: Any = None) -> datetime:
+    return algo.normalizar_datetime(agora) or datetime.now(timezone.utc)
+
+
+def _normalizar_tamanho(valor: Any, campo: str = "tamanho") -> int:
+    if isinstance(valor, bool) or valor is None:
+        numero = cfg.TAMANHO_SESSAO_PADRAO
+    else:
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise DadosEditalInvalidos(f"{campo} inválido") from exc
+    return max(
+        cfg.TAMANHO_SESSAO_MINIMO,
+        min(cfg.TAMANHO_SESSAO_MAXIMO, numero),
+    )
+
+
+def _normalizar_foco(foco: Any) -> dict | None:
+    if not isinstance(foco, Mapping):
+        return None
+    saida = {}
+    for campo in ("id_materia", "id_topico"):
+        valor = foco.get(campo)
+        if valor is None or valor == "":
+            continue
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if numero > 0:
+            saida[campo] = numero
+    return saida or None
+
+
+def _normalizar_uuid(valor: Any) -> str | None:
+    if valor is None:
+        return None
+    if isinstance(valor, uuidlib.UUID):
+        return str(valor)
+    try:
+        return str(uuidlib.UUID(str(valor)))
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise DadosEditalInvalidos("request_id inválido") from exc
+
+
+def _carregar_edital(repo, id_edital: int, id_usuario: int) -> dict:
+    edital = repo.obter_edital(id_edital, id_usuario)
+    if not edital:
+        raise EditalNaoEncontrado("Edital não encontrado ou sem permissão.")
+    return dict(edital)
+
+
+def _indexar(itens: Any, chave: str) -> dict:
+    saida = {}
+    for item in _lista(itens):
+        if not isinstance(item, Mapping):
+            continue
+        try:
+            identificador = int(item.get(chave))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if identificador > 0 and identificador not in saida:
+            saida[identificador] = dict(item)
+    return saida
+
+
+def _combinar_desempenho_incidencia(
+    desempenho: Any, incidencia: Any, chave: str
+) -> list[dict]:
+    """Une as duas RPCs preservando a ordem de exibição do desempenho."""
+    base = _indexar(desempenho, chave)
+    extras = _indexar(incidencia, chave)
+
+    itens = []
+    for identificador in list(base.keys()) + [
+        identificador for identificador in extras if identificador not in base
+    ]:
+        item = dict(base.get(identificador) or extras.get(identificador) or {})
+        extra = extras.get(identificador) or {}
+        item["incidencia_total"] = extra.get(
+            "total_questoes", item.get("total_questoes", 0)
+        )
+        item["incidencia_banca_alvo"] = extra.get("total_banca_alvo", 0)
+        item["incidencia_share"] = extra.get("share", 0)
+        itens.append(item)
+    return itens
+
+
+def _aplicar_importancias(itens: list[dict], chave: str) -> list[dict]:
+    entradas = [
+        {
+            "id": item.get(chave),
+            "peso_manual": item.get("peso_manual"),
+            "incidencia": item.get("incidencia_total", item.get("total_questoes", 0)),
+        }
+        for item in itens
+    ]
+    normalizados = algo.normalizar_importancias(entradas, chave="id")
+    mapa = {
+        item.get("id"): item
+        for item in normalizados
+        if item.get("id") is not None
+    }
+
+    for item in itens:
+        dados = mapa.get(item.get(chave), {})
+        item["importancia"] = dados.get("importancia", 0.0)
+        item["origem_peso"] = dados.get("origem_peso", "uniforme")
+        item["incidencia_share"] = dados.get(
+            "incidencia_share", item.get("incidencia_share", 0)
+        )
+    return itens
+
+
+def _numero(valor: Any, padrao: float = 0.0) -> float:
+    if isinstance(valor, bool) or valor is None:
+        return padrao
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError, OverflowError):
+        return padrao
+    if numero != numero or numero in (float("inf"), float("-inf")):
+        return padrao
+    return numero
+
+
+def _inteiro(valor: Any, padrao: int = 0) -> int:
+    if isinstance(valor, bool) or valor is None:
+        return padrao
+    try:
+        return int(valor)
+    except (TypeError, ValueError, OverflowError):
+        return padrao
+
+
+def _enriquecer_topicos(topicos: list[dict]) -> list[dict]:
+    for topico in topicos:
+        estado = algo.estado_topico(
+            topico.get("resolvidas"),
+            topico.get("acertadas"),
+            topico.get("total_questoes"),
+        )
+        topico.update(estado)
+
+        taxa = _numero(topico.get("taxa"))
+        importancia = _numero(topico.get("importancia"))
+        topico["prioridade"] = round(
+            importancia * (1.0 + (1.0 - taxa / 100.0)), 2
+        )
+        topico["rotulo_prioridade"] = algo.rotulo_prioridade(importancia)
+    return topicos
+
+
+def _enriquecer_materias(materias: list[dict], topicos: list[dict]) -> list[dict]:
+    por_materia: dict[int, list[dict]] = {}
+    for topico in topicos:
+        identificador = _inteiro(topico.get("id_edital_materia"))
+        por_materia.setdefault(identificador, []).append(topico)
+
+    for materia in materias:
+        identificador = _inteiro(materia.get("id_edital_materia"))
+        filhos = por_materia.get(identificador, [])
+        total = max(0, _inteiro(materia.get("total_questoes")))
+        resolvidas = max(0, _inteiro(materia.get("resolvidas")))
+        if total > 0:
+            resolvidas = min(resolvidas, total)
+
+        materia["resolvidas"] = resolvidas
+        materia["total_questoes"] = total
+        materia["cobertura"] = algo.percentual_conclusao(resolvidas, total)
+        materia["topicos_dominados"] = sum(
+            1 for topico in filhos if topico.get("dominado") is True
+        )
+        materia["topicos_banco_esgotado"] = sum(
+            1 for topico in filhos if topico.get("banco_esgotado") is True
+        )
+        materia["banco_esgotado"] = total > 0 and resolvidas >= total
+
+        if total <= 0:
+            estado = "sem_questoes"
+        elif materia["banco_esgotado"]:
+            estado = "banco_esgotado"
+        elif filhos and all(topico.get("dominado") is True for topico in filhos):
+            estado = "dominado"
+        elif resolvidas <= 0:
+            estado = "sem_tentativas"
+        else:
+            estado = "em_estudo"
+        materia["estado"] = estado
+
+        taxa = _numero(materia.get("taxa"))
+        importancia = _numero(materia.get("importancia"))
+        materia["prioridade"] = round(
+            importancia * (1.0 + (1.0 - taxa / 100.0)), 2
+        )
+        materia["rotulo_prioridade"] = algo.rotulo_prioridade(importancia)
+    return materias
+
+
+def _ultima_tentativa(itens: Sequence[Mapping[str, Any]]) -> datetime | None:
+    datas = []
+    for item in itens:
+        data = algo.normalizar_datetime(item.get("ultima_tentativa_em"))
+        if data is not None:
+            datas.append(data)
+    return max(datas) if datas else None
+
+
+def _estado_geral(geral: Mapping[str, Any], topicos: list[dict], status: Any) -> str:
+    if str(status or "").strip().lower() == "concluido":
+        return "concluido"
+    total = max(0, _inteiro(geral.get("total_questoes")))
+    resolvidas = max(0, _inteiro(geral.get("resolvidas")))
+    if total <= 0:
+        return "sem_questoes"
+    if resolvidas >= total:
+        return "banco_esgotado"
+    if topicos and all(topico.get("dominado") is True for topico in topicos):
+        return "dominado"
+    return "em_andamento"
+
+
+def _ranking_topicos(topicos: list[dict], limite: int = 10) -> list[dict]:
+    ordenados = sorted(
+        topicos,
+        key=lambda topico: (
+            -_numero(topico.get("prioridade")),
+            _numero(topico.get("taxa")),
+            str(topico.get("nome_topico") or ""),
+            _inteiro(topico.get("id_edital_topico")),
+        ),
+    )
+    return ordenados[: max(0, limite)]
+
+
+def obter_painel(
+    id_edital: Any,
+    id_usuario: Any,
+    *,
+    repo=None,
+    agora: Any = None,
+) -> dict:
+    """Monta o painel do edital a partir de desempenho + incidência.
+
+    Devolve tudo o que o dashboard precisa: totais, matérias e tópicos já com
+    importância normalizada, estado pedagógico, meta e ranking. A posse é
+    checada antes das RPCs, com erro explícito.
+    """
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    repo = _repo(repo)
+
+    edital = _carregar_edital(repo, id_edital, id_usuario)
+    desempenho = _dicionario(repo.obter_desempenho(id_edital, id_usuario))
+    incidencia = _dicionario(repo.obter_incidencia(id_edital, id_usuario))
+
+    materias = _combinar_desempenho_incidencia(
+        desempenho.get("materias"), incidencia.get("materias"), "id_edital_materia"
+    )
+    topicos = _combinar_desempenho_incidencia(
+        desempenho.get("topicos"), incidencia.get("topicos"), "id_edital_topico"
+    )
+
+    _aplicar_importancias(materias, "id_edital_materia")
+    _aplicar_importancias(topicos, "id_edital_topico")
+    _enriquecer_topicos(topicos)
+    _enriquecer_materias(materias, topicos)
+
+    geral = dict(_dicionario(desempenho.get("geral")))
+    geral["resolvidas"] = max(0, _inteiro(geral.get("resolvidas")))
+    geral["acertadas"] = max(0, _inteiro(geral.get("acertadas")))
+    geral["total_questoes"] = max(0, _inteiro(geral.get("total_questoes")))
+    geral["tentativas"] = max(0, _inteiro(geral.get("tentativas")))
+    geral["taxa"] = round(_numero(geral.get("taxa")), 2)
+    geral["percentual_concluido"] = algo.percentual_conclusao(
+        geral["resolvidas"], geral["total_questoes"]
+    )
+    geral["estado"] = _estado_geral(geral, topicos, edital.get("status"))
+    geral["topicos_total"] = len(topicos)
+    geral["topicos_dominados"] = sum(
+        1 for topico in topicos if topico.get("dominado") is True
+    )
+    geral["topicos_banco_esgotado"] = sum(
+        1 for topico in topicos if topico.get("banco_esgotado") is True
+    )
+
+    ultima = _ultima_tentativa(list(materias) + list(topicos))
+    geral["ultima_tentativa_em"] = ultima.isoformat() if ultima else None
+    if ultima is None:
+        geral["dias_sem_estudar"] = None
+    else:
+        geral["dias_sem_estudar"] = max(0, (_agora(agora) - ultima).days)
+
+    return {
+        "edital": edital,
+        "geral": geral,
+        "materias": materias,
+        "topicos": topicos,
+        "ranking": _ranking_topicos(topicos),
+        "banca_alvo_id": incidencia.get("banca_alvo_id")
+        or edital.get("banca_alvo_id"),
+    }
+
+
+def calcular_plano_ciclo(
+    id_edital: Any,
+    id_usuario: Any,
+    *,
+    total_vagas: Any = cfg.TAMANHO_CICLO_PADRAO,
+    repo=None,
+) -> dict:
+    """Calcula cotas por matéria para um ciclo, sem gravar nada.
+
+    Usa a RPC `fn_edital_cotas_ciclo` como fonte dos números reais e aplica a
+    normalização de importância e a distribuição inteira no motor puro.
+    Matérias com todos os tópicos concluídos ficam fora do ciclo.
+    """
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    if total_vagas is None:
+        total_vagas = cfg.TAMANHO_CICLO_PADRAO
+    total_vagas = _normalizar_tamanho(total_vagas, "total de vagas")
+    repo = _repo(repo)
+
+    _carregar_edital(repo, id_edital, id_usuario)
+    cotas = _dicionario(repo.obter_cotas_ciclo(id_edital, id_usuario))
+
+    materias = [
+        dict(item)
+        for item in _lista(cotas.get("materias"))
+        if isinstance(item, Mapping)
+    ]
+
+    entradas = [
+        {
+            "id": _inteiro(materia.get("id_edital_materia")),
+            "peso_manual": materia.get("peso_manual"),
+            "incidencia": materia.get("total_questoes", 0),
+        }
+        for materia in materias
+    ]
+    normalizados = algo.normalizar_importancias(entradas, chave="id")
+    mapa = {
+        _inteiro(item.get("id")): item
+        for item in normalizados
+        if _inteiro(item.get("id")) > 0
+    }
+
+    itens = []
+    for materia in materias:
+        identificador = _inteiro(materia.get("id_edital_materia"))
+        if identificador <= 0:
+            continue
+        dados = mapa.get(identificador, {})
+        total = max(0, _inteiro(materia.get("total_questoes")))
+        resolvidas = max(0, _inteiro(materia.get("resolvidas")))
+        if total > 0:
+            resolvidas = min(resolvidas, total)
+        topicos_total = max(0, _inteiro(materia.get("topicos_total")))
+        topicos_concluidos = max(
+            0, _inteiro(materia.get("topicos_concluidos"))
+        )
+        concluida = topicos_total > 0 and topicos_concluidos >= topicos_total
+
+        materia["importancia"] = _numero(dados.get("importancia"))
+        materia["origem_peso"] = dados.get("origem_peso", "uniforme")
+        materia["cobertura"] = algo.percentual_conclusao(resolvidas, total)
+        materia["concluida"] = concluida
+        materia["resolvidas"] = resolvidas
+        materia["total_questoes"] = total
+
+        itens.append(
+            {
+                "id_edital_materia": identificador,
+                "importancia": materia["importancia"],
+                "taxa": _numero(materia.get("taxa")),
+                "cobertura": materia["cobertura"],
+                "capacidade": total,
+                "elegivel": not concluida and total > 0,
+            }
+        )
+
+    quotas = algo.distribuir_cotas(
+        itens, total_vagas, chave="id_edital_materia"
+    )
+    por_materia = {
+        quota.get("id_edital_materia"): quota for quota in quotas
+    }
+    for materia in materias:
+        quota = por_materia.get(
+            _inteiro(materia.get("id_edital_materia")), {}
+        )
+        materia["cota"] = _inteiro(quota.get("cota"))
+        materia["score_cota"] = _numero(quota.get("score_cota"))
+
+    return {
+        "id_edital": id_edital,
+        "total_vagas": total_vagas,
+        "total_cotas": sum(
+            _inteiro(materia.get("cota")) for materia in materias
+        ),
+        "materias": materias,
+        "geral": dict(_dicionario(cotas.get("geral"))),
+    }
+
+
+def montar_sessao(
+    id_edital: Any,
+    id_usuario: Any,
+    *,
+    tamanho: Any = cfg.TAMANHO_SESSAO_PADRAO,
+    foco: Any = None,
+    excluir: Any = None,
+    repo=None,
+    rng=None,
+) -> dict:
+    """Seleciona a próxima sessão mista do edital.
+
+    Consulta os três papéis separadamente para não perder questões de revisão
+    ou cobertura quando o pool global é grande. Se o foco não tiver questões,
+    tenta o edital inteiro e sinaliza `foco_vazio`. Se nada estiver vencido,
+    força uma revisão para o aluno não ficar sem estudar.
+    """
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    tamanho = _normalizar_tamanho(tamanho)
+    foco = _normalizar_foco(foco)
+    repo = _repo(repo)
+
+    _carregar_edital(repo, id_edital, id_usuario)
+
+    excluir = _lista(excluir)
+    limite = (
+        cfg.LIMITE_POOL_POR_PAPEL
+        if foco
+        else min(cfg.LIMITE_POOL_POR_PAPEL, max(60, tamanho * 2))
+    )
+
+    def buscar(papel: str, **sobrescrever) -> list[dict]:
+        parametros = {
+            "limite": limite,
+            "papel": papel,
+            "excluir": excluir,
+            "intervalo_revisao_dias": cfg.INTERVALO_REVISAO_ERRO_DIAS,
+            "intervalo_retencao_dias": cfg.INTERVALO_RETENCAO_ACERTO_DIAS,
+        }
+        parametros.update(sobrescrever)
+        return _lista(
+            repo.buscar_pool(id_edital, id_usuario, **parametros)
+        )
+
+    prioridade = buscar("prioridade")
+    revisao = buscar("revisao")
+    cobertura = buscar("cobertura")
+
+    itens = algo.montar_sessao_mista(
+        prioridade, revisao, cobertura, tamanho, foco=foco, rng=rng
+    )
+    foco_vazio = bool(foco and not itens)
+    if foco_vazio:
+        itens = algo.montar_sessao_mista(
+            prioridade, revisao, cobertura, tamanho, foco=None, rng=rng
+        )
+
+    revisao_forcada = False
+    if not itens:
+        revisao_zero = buscar(
+            "revisao",
+            intervalo_revisao_dias=0,
+            intervalo_retencao_dias=0,
+        )
+        itens = algo.montar_sessao_mista(
+            [], revisao_zero, [], tamanho, rng=rng
+        )
+        revisao_forcada = bool(itens)
+
+    papeis = ("prioridade", "revisao", "cobertura")
+    return {
+        "itens": itens,
+        "tamanho_solicitado": tamanho,
+        "tamanho": len(itens),
+        "foco": foco,
+        "foco_vazio": foco_vazio,
+        "revisao_forcada": revisao_forcada,
+        "papeis": {
+            papel: sum(
+                1 for item in itens if item.get("papel") == papel
+            )
+            for papel in papeis
+        },
+    }
+
+
+def registrar_resposta(
+    id_edital: Any,
+    id_usuario: Any,
+    id_questao: Any,
+    id_alternativa: Any,
+    *,
+    request_id: Any = None,
+    tempo_resposta_ms: Any = None,
+    repo=None,
+) -> dict:
+    """Valida os IDs e delega a gravação transacional/idempotente à RPC."""
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    id_questao = _inteiro_positivo(id_questao, "id da questão")
+    id_alternativa = _inteiro_positivo(
+        id_alternativa, "id da alternativa"
+    )
+    request_id = _normalizar_uuid(request_id)
+    repo = _repo(repo)
+
+    dados = repo.registrar_resposta(
+        id_edital,
+        id_usuario,
+        id_questao,
+        id_alternativa,
+        request_id=request_id,
+        tempo_resposta_ms=tempo_resposta_ms,
+    )
+    if not isinstance(dados, Mapping):
+        raise RuntimeError("A RPC de resposta devolveu um formato inválido.")
+    return dict(dados)
+
+
+def listar_editais(id_usuario: Any, *, repo=None) -> list[dict]:
+    """Lista os editais do aluno, garantindo o campo `status`."""
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    repo = _repo(repo)
+    editais = []
+    for item in _lista(repo.listar_editais(id_usuario)):
+        if not isinstance(item, Mapping):
+            continue
+        edital = dict(item)
+        edital["status"] = edital.get("status") or "ativo"
+        editais.append(edital)
+    return editais
+
