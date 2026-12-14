@@ -48,6 +48,22 @@ migration estiver aplicada e o teste estrutural passar no ambiente de teste.
 > `eh_dono_do_aluno(...)`). As migrations e os testes SQL deste diretório já
 > foram atualizados para esse modelo e não dependem mais do token.
 
+## Edital em Questões v2 — Fase 3 (pendente de aplicação)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `edital_v2_fase3_cadastro.sql` | RPCs `fn_edital_catalogo` (catálogo de matérias/tópicos com a contagem de questões publicadas) e `fn_edital_criar` (edital + matérias + tópicos + progresso inicial em uma única transação). |
+| `test_edital_v2_fase3.sql` | Teste estrutural transacional (termina em `rollback`). |
+| `repositories/edital_repo.py` | Contrato Python das RPCs, com testes em `tests/edital/test_repo_fase3.py`. |
+
+> A Fase 3 pressupõe a Fase 1 aplicada (colunas `peso`, `banca_alvo_id`,
+> `data_prova` e `status`) e ainda **não foi aplicada em nenhum banco**. A ordem
+> é `edital_v2_fase1_fundacao.sql`, `edital_v2_fase1_consultas.sql`,
+> `edital_v2_fase1_pool_resposta.sql` e, por último,
+> `edital_v2_fase3_cadastro.sql`. O app não aplica migrations no deploy.
+
 ## Tag das questões na view do aluno (aplicada em 2026-12-12)
 
 Arquivos:

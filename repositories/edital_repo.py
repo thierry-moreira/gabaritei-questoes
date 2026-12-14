@@ -16,6 +16,7 @@ uma mensagem amigável (HTTP 503).
 from __future__ import annotations
 
 import uuid as uuidlib
+from datetime import date, datetime
 from typing import Any, Iterable
 
 from banco_dados_aluno import supabase
@@ -28,6 +29,8 @@ RPC_INCIDENCIA = "fn_edital_incidencia"
 RPC_COTAS_CICLO = "fn_edital_cotas_ciclo"
 RPC_POOL = "fn_edital_pool"
 RPC_REGISTRAR_RESPOSTA = "fn_edital_registrar_resposta"
+RPC_CATALOGO = "fn_edital_catalogo"
+RPC_CRIAR = "fn_edital_criar"
 
 LIMITE_POOL_PADRAO = 60
 LIMITE_POOL_MAXIMO = 200
@@ -47,6 +50,10 @@ class DadosEditalInvalidos(ValueError):
 
 class ErroRespostaEdital(RuntimeError):
     """A RPC de resposta não devolveu o contrato esperado."""
+
+
+class ErroCriacaoEdital(RuntimeError):
+    """A RPC de criação não devolveu o contrato esperado."""
 
 
 def _deps(cliente=None, executar=None):
@@ -123,6 +130,32 @@ def _normalizar_uuid(valor: Any, campo: str) -> str | None:
         raise DadosEditalInvalidos(f"{campo} inválido") from exc
 
 
+def _inteiro_opcional(valor: Any) -> int | None:
+    if isinstance(valor, bool) or valor is None:
+        return None
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return numero if numero > 0 else None
+
+
+def _normalizar_data(valor: Any) -> str | None:
+    if valor is None or valor == "":
+        return None
+    if isinstance(valor, datetime):
+        return valor.date().isoformat()
+    if isinstance(valor, date):
+        return valor.isoformat()
+    texto = str(valor).strip()
+    if not texto:
+        return None
+    try:
+        return date.fromisoformat(texto).isoformat()
+    except ValueError as exc:
+        raise DadosEditalInvalidos("data da prova inválida") from exc
+
+
 def _executar(consulta, executar):
     return executar(consulta)
 
@@ -165,6 +198,31 @@ def listar_editais(id_usuario: int, *, cliente=None, executar=None) -> list[dict
         executar,
     )
     return getattr(resposta, "data", None) or []
+
+
+def listar_bancas(*, cliente=None, executar=None) -> list[dict]:
+    """Bancas disponíveis para a preferência suave de banca-alvo."""
+    cliente, executar = _deps(cliente, executar)
+    resposta = _executar(
+        cliente.table("bancas")
+        .select("id_banca, nome_banca")
+        .order("nome_banca"),
+        executar,
+    )
+    return getattr(resposta, "data", None) or []
+
+
+def obter_catalogo(*, cliente=None, executar=None) -> dict:
+    """Catálogo de matérias/tópicos com a contagem de questões publicadas."""
+    dados = _rpc(RPC_CATALOGO, {}, cliente=cliente, executar=executar)
+    if isinstance(dados, list):
+        dados = dados[0] if dados else None
+    if not isinstance(dados, dict):
+        dados = {}
+    return {
+        "materias": dados.get("materias") or [],
+        "topicos": dados.get("topicos") or [],
+    }
 
 
 def obter_edital(
@@ -225,6 +283,65 @@ def listar_materias_topicos(
         executar,
     )
     return getattr(resposta, "data", None) or []
+
+
+def obter_estrutura_edital(
+    id_edital: int, id_usuario: int, *, cliente=None, executar=None
+) -> dict | None:
+    """Estrutura normalizada do edital para usar como modelo no assistente.
+
+    Devolve `None` quando o edital não existe ou não pertence ao aluno. A
+    checagem de posse acontece antes de carregar a árvore de matérias/tópicos.
+    """
+    edital = obter_edital(
+        id_edital, id_usuario, cliente=cliente, executar=executar
+    )
+    if edital is None:
+        return None
+
+    linhas = listar_materias_topicos(
+        id_edital, id_usuario, cliente=cliente, executar=executar
+    )
+
+    materias = []
+    for linha in linhas:
+        if not isinstance(linha, dict):
+            continue
+        identificador = _inteiro_opcional(linha.get("id_materia"))
+        if identificador is None:
+            continue
+
+        topicos = []
+        for item in linha.get("editais_topicos") or []:
+            if not isinstance(item, dict):
+                continue
+            id_topico = _inteiro_opcional(item.get("id_topico"))
+            if id_topico is None:
+                continue
+            topicos.append(
+                {
+                    "id_topico": id_topico,
+                    "peso_manual": item.get("peso"),
+                }
+            )
+        if not topicos:
+            continue
+
+        materias.append(
+            {
+                "id_materia": identificador,
+                "peso_manual": linha.get("peso"),
+                "topicos": topicos,
+            }
+        )
+
+    return {
+        "id_edital": edital.get("id_edital"),
+        "titulo": edital.get("titulo"),
+        "banca_alvo_id": edital.get("banca_alvo_id"),
+        "data_prova": edital.get("data_prova"),
+        "materias": materias,
+    }
 
 
 def obter_desempenho(
@@ -394,3 +511,56 @@ def registrar_resposta(
     if not isinstance(dados, dict) or dados.get("sucesso") is not True:
         raise ErroRespostaEdital("A RPC não devolveu uma resposta válida.")
     return dados
+
+
+def criar_edital(
+    id_usuario: int,
+    titulo: str,
+    estrutura: list[dict],
+    *,
+    banca_alvo_id: int | None = None,
+    data_prova: str | None = None,
+    cliente=None,
+    executar=None,
+) -> int:
+    """Cria o edital de forma transacional e devolve o `id_edital`.
+
+    A validação profunda (taxonomia, limites e pesos) é feita pela RPC. Aqui
+    ficam apenas a normalização e a checagem de forma, para que erros óbvios
+    não cheguem ao banco.
+    """
+    usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    texto = str(titulo or "").strip()
+    if not texto:
+        raise DadosEditalInvalidos("título inválido")
+    if not isinstance(estrutura, (list, tuple)) or not estrutura:
+        raise DadosEditalInvalidos("estrutura do edital inválida")
+
+    banca = None
+    if banca_alvo_id not in (None, ""):
+        banca = _inteiro_positivo(banca_alvo_id, "id da banca")
+
+    dados = _rpc(
+        RPC_CRIAR,
+        {
+            "p_id_usuario": usuario,
+            "p_titulo": texto,
+            "p_estrutura": list(estrutura),
+            "p_banca_alvo_id": banca,
+            "p_data_prova": _normalizar_data(data_prova),
+        },
+        cliente=cliente,
+        executar=executar,
+    )
+    if isinstance(dados, list):
+        dados = dados[0] if dados else None
+    if not isinstance(dados, dict) or dados.get("sucesso") is not True:
+        raise ErroCriacaoEdital("A RPC não devolveu um edital criado.")
+
+    try:
+        identificador = int(dados.get("id_edital"))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ErroCriacaoEdital("A RPC devolveu um id de edital inválido.") from exc
+    if identificador <= 0:
+        raise ErroCriacaoEdital("A RPC devolveu um id de edital inválido.")
+    return identificador

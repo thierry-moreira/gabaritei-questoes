@@ -95,3 +95,351 @@
     transition: background 0.2s;
     border-bottom: 1px solid var(--border-color);
 }
+/* ==========================================================================
+   Assistente de cadastro (wizard de edital v2)
+   Reaproveita os tokens do tema: --card-bg, --border-color, --accent-color.
+   ========================================================================== */
+.edital-wizard {
+    max-width: 1080px;
+}
+
+.wizard-passos {
+    list-style: none;
+    display: flex;
+    gap: 1rem;
+    padding: 0;
+    margin: 0 0 1.5rem;
+    flex-wrap: wrap;
+}
+
+.wizard-passo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: rgba(var(--bs-body-bg-rgb), 0.35);
+    color: var(--texto-secundario);
+    font-size: 0.85rem;
+    font-weight: 700;
+    transition: all 0.2s;
+}
+
+.wizard-passo-numero {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--border-color);
+    color: var(--texto-secundario);
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.wizard-passo.is-ativo {
+    border-color: var(--edital-accent);
+    color: var(--texto-principal);
+    box-shadow: 0 0 0 4px var(--edital-accent-soft);
+}
+
+.wizard-passo.is-ativo .wizard-passo-numero {
+    background: var(--edital-accent);
+    color: #fff;
+}
+
+.wizard-passo.is-concluido .wizard-passo-numero {
+    background: var(--edital-accent-soft);
+    color: var(--edital-accent);
+}
+
+.wizard-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 22px;
+    padding: 1.75rem;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08);
+}
+
+.wizard-titulo-secao {
+    font-weight: 800;
+    color: var(--texto-principal);
+    margin-bottom: 1.25rem;
+}
+
+.wizard-contador {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--edital-accent);
+    background: var(--edital-accent-soft);
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+}
+
+.wizard-erro {
+    background: rgba(220, 53, 69, 0.12);
+    border: 1px solid rgba(220, 53, 69, 0.35);
+    color: #dc3545;
+    border-radius: 14px;
+    padding: 0.85rem 1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+}
+
+.wizard-grade-materias {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.75rem;
+}
+
+.wizard-materia {
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 0.9rem 1rem;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background: rgba(var(--bs-body-bg-rgb), 0.35);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.wizard-materia:hover {
+    border-color: var(--edital-accent);
+}
+
+.wizard-materia:has(.check-materia:checked) {
+    border-color: var(--edital-accent);
+    background: var(--edital-accent-soft);
+}
+
+.wizard-materia.is-vazia {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.wizard-materia > input[type="checkbox"] {
+    margin-top: 0.2rem;
+    accent-color: var(--edital-accent);
+}
+
+.wizard-materia-conteudo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.wizard-materia-nome {
+    font-weight: 700;
+    color: var(--texto-principal);
+    line-height: 1.2;
+}
+
+.wizard-materia-meta {
+    font-size: 0.75rem;
+    color: var(--texto-secundario);
+}
+
+.wizard-materia-check {
+    margin-left: auto;
+    color: var(--edital-accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.wizard-materia:has(.check-materia:checked) .wizard-materia-check {
+    opacity: 1;
+}
+
+.wizard-painel-materia {
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    background: rgba(var(--bs-body-bg-rgb), 0.25);
+}
+
+.wizard-painel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.wizard-peso-linha {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.6rem 0.85rem;
+    border-radius: 12px;
+    background: var(--edital-accent-soft);
+    margin-bottom: 1rem;
+}
+
+.wizard-peso-linha label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.wizard-peso-grupo {
+    max-width: 150px;
+}
+
+.wizard-peso-grupo .input-group-text {
+    background: transparent;
+    border-color: var(--border-color);
+    color: var(--texto-secundario);
+    font-size: 0.75rem;
+}
+
+.wizard-grade-topicos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.5rem;
+}
+
+.wizard-topico {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: rgba(var(--bs-body-bg-rgb), 0.3);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 0.85rem;
+}
+
+.wizard-topico.is-selecionado {
+    border-color: var(--edital-accent);
+    background: var(--edital-accent-soft);
+}
+
+.wizard-topico.is-vazia {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.wizard-topico input[type="checkbox"] {
+    accent-color: var(--edital-accent);
+    flex-shrink: 0;
+}
+
+.wizard-topico-nome {
+    flex: 1;
+    min-width: 0;
+    color: var(--texto-principal);
+}
+
+.wizard-topico-meta {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--texto-secundario);
+    background: var(--border-color);
+    border-radius: 999px;
+    padding: 0.1rem 0.45rem;
+}
+
+.wizard-peso-topico {
+    width: 54px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--texto-principal);
+    font-size: 0.72rem;
+    padding: 0.15rem 0.3rem;
+}
+
+.wizard-vazio {
+    text-align: center;
+    color: var(--texto-secundario);
+    padding: 2rem 1rem;
+}
+
+.wizard-ia-caixa {
+    border: 1px dashed var(--edital-accent);
+    border-radius: 18px;
+    padding: 1.25rem;
+    background: var(--edital-accent-soft);
+}
+
+.wizard-resultado-ia {
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    padding: 0.9rem 1rem;
+}
+
+.wizard-resultado-ia.is-erro {
+    border-color: rgba(220, 53, 69, 0.4);
+    background: rgba(220, 53, 69, 0.08);
+}
+
+.wizard-resumo {
+    border-top: 1px solid var(--border-color);
+    padding-top: 1rem;
+}
+
+.wizard-resumo-titulo {
+    font-weight: 800;
+    color: var(--texto-principal);
+    font-size: 1.05rem;
+}
+
+.wizard-resumo-meta {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--edital-accent);
+    margin-top: 0.15rem;
+}
+
+.wizard-resumo-lista {
+    font-size: 0.78rem;
+    color: var(--texto-secundario);
+    margin-top: 0.35rem;
+}
+
+.wizard-acoes {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.wizard-abas .nav-link {
+    color: var(--texto-secundario);
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.wizard-abas .nav-link.active {
+    background: var(--edital-accent);
+    color: #fff;
+}
+
+@media (max-width: 576px) {
+    .wizard-card {
+        padding: 1.25rem;
+    }
+
+    .wizard-grade-topicos {
+        grid-template-columns: 1fr;
+    }
+
+    .wizard-passo-texto {
+        display: none;
+    }
+
+    .wizard-passo {
+        padding: 0.45rem;
+    }
+}

@@ -21,7 +21,7 @@
         </div>
         
         {# Botão persistente para facilitar a criação de novos ciclos a qualquer momento #}
-        {{ ui.render_page_action('Criar Novo Edital', icon='plus-lg', modal='#modalCriarEdital') }}
+        {{ ui.render_page_action('Criar Novo Edital', icon='plus-lg', href=url_for('edital.novo_edital')) }}
     </div>
 
     <!-- Seção de Editais Ativos -->
@@ -57,14 +57,13 @@
             {{ ui.render_empty_state(
                 icon='bullseye',
                 title='Nenhum edital ativo',
-                description='Você ainda não configurou seu plano de estudos. Selecione os assuntos do edital e deixe o Gabaritei organizar seu ciclo.'
+                description='Você ainda não configurou seu plano de estudos. Selecione os assuntos do edital e deixe o Gabaritei organizar seu ciclo.',
+                btn_text='Montar meu primeiro edital',
+                btn_target=url_for('edital.novo_edital')
             ) }}
         {% endif %}
     </div>
 </div>
-
-<!-- Modal Modularizado -->
-{% include 'components/modal_edital.html' %}
 
 {% endblock %}
 

@@ -138,3 +138,51 @@ funcional aprovado continua sendo a referência de produto.
   completa após a fase: 376 testes, todos passando.
 - As rotas do edital ainda usam o fluxo legado; a troca para o serviço e os
   templates novos ficam para a fase de UI.
+
+## Fase 3 — Assistente de cadastro
+
+- O cadastro deixou de ser um modal com inserts separados e virou um
+  assistente em três etapas: (1) dados do concurso, (2) matérias e (3)
+  assuntos. A etapa 3 tem duas abas: seleção manual (3a) e importação de texto
+  por IA (3b). Tudo é revisável antes de criar.
+- "Modelos prontos" são, nesta versão, um edital existente do próprio aluno.
+  Não existe catálogo curado por concurso. A duplicação copia matérias,
+  tópicos e pesos para o formulário; nada é gravado até o aluno confirmar.
+- `fn_edital_catalogo()` devolve matérias e tópicos em listas planas, com a
+  contagem de questões publicadas pela hierarquia real
+  questão → subtópico → tópico → matéria. O assistente desabilita
+  matéria/tópico sem questões.
+- `fn_edital_criar(p_id_usuario, p_titulo, p_estrutura, p_banca_alvo_id,
+  p_data_prova)` cria edital, matérias, tópicos e o progresso legado inicial
+  (primeiro tópico, meta 20) na mesma transação. Valida título (3..160),
+  banca/data, taxonomia, duplicatas, limites (1..60 matérias, até 400 tópicos)
+  e pesos 0..100. Qualquer erro desfaz tudo.
+- Os pesos manuais são opcionais e viajam como `numeric(6,3)`; a ausência
+  continua significando "inferir da incidência" no motor da Fase 2.
+- O repositório ganhou `obter_catalogo`, `listar_bancas`, `criar_edital` e
+  `obter_estrutura_edital`. A estrutura devolvida é a mesma aceita por
+  `criar_edital`, o que permite duplicar um edital sem tratamento especial.
+- A importação por IA usa o provedor BYOK do aluno. O prompt pede apenas nomes
+  de matérias e tópicos em JSON; nunca IDs. O Python normaliza (sem acentos,
+  caixa ou pontuação) e casa com o catálogo: exato > contido > tokens >
+  similaridade (`difflib`), com limiares 0,82 para matéria e 0,86 para tópico.
+  Tópico encontrado em outra matéria usa fallback global e a matéria também é
+  marcada. Nomes não encontrados voltam em `nao_encontrados` para revisão;
+  nada é salvo no banco.
+- Limites da importação: texto de 40 a 20.000 caracteres, até 200 nomes, nomes
+  até 160 caracteres. A rota responde 400 para texto/configuração inválida,
+  422 para resposta sem resultado e 503 quando a migration não foi aplicada.
+- Rotas novas: `GET /aluno/editais/novo`, `POST /aluno/editais/criar` (JSON),
+  `GET /aluno/editais/<id>/modelo` e `POST /aluno/editais/importar`. Todas usam
+  `@aluno_required`; os POST têm CSRF e limite de taxa (30/h e 10/h). A
+  listagem agora usa o serviço e o botão "Criar Novo Edital" abre o assistente;
+  o modal legado deixou de ser incluído (arquivo preservado).
+- O wizard reutiliza o tema escuro e os tokens existentes, sem biblioteca nova.
+  O catálogo é renderizado no servidor; o JS controla seleção, pesos,
+  navegação, modelo e importação.
+- Testes da fase: `tests/edital/test_repo_fase3.py`,
+  `tests/edital/test_service_fase3.py`, `tests/edital/test_importacao.py` e
+  `tests/edital/test_rotas_fase3.py`. A suíte completa após a fase tem
+  443 testes, todos passando.
+- A Fase 3 pressupõe as migrations da Fase 1 aplicadas. O app continua sem
+  aplicá-las no deploy.

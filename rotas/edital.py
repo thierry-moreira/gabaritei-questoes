@@ -5,6 +5,8 @@ from flask_login import current_user
 
 from banco_dados_aluno import supabase
 from extensoes import limiter
+from repositories.edital_repo import MigracaoEditalPendente
+from services import edital_importacao, edital_service
 from utils import safe_execute, aluno_required
 
 edital_bp = Blueprint('edital', __name__)
@@ -284,93 +286,130 @@ def _avancar_ciclo_edital(id_edital, marcar_concluido=False):
 @limiter.exempt
 @aluno_required
 def painel_editais():
-    res_editais = safe_execute(
-        supabase.table("editais_ciclo").select("*").eq("id_usuario", current_user.id).order("criado_em", desc=True)
+    editais = edital_service.listar_editais(current_user.id)
+    return render_template('editais/index.html', editais=editais)
+
+
+def _erro_json(mensagem, status, codigo=None):
+    corpo = {"sucesso": False, "erro": mensagem}
+    if codigo:
+        corpo["codigo"] = codigo
+    return jsonify(corpo), status
+
+
+@edital_bp.route('/aluno/editais/novo', methods=['GET'])
+@limiter.exempt
+@aluno_required
+def novo_edital():
+    migracao_pendente = False
+    try:
+        dados = edital_service.obter_dados_wizard(current_user.id)
+    except MigracaoEditalPendente as exc:
+        migracao_pendente = True
+        dados = {
+            "catalogo": {
+                "materias": [],
+                "total_materias": 0,
+                "total_topicos": 0,
+            },
+            "bancas": [],
+            "editais": edital_service.listar_editais(current_user.id),
+        }
+        flash(str(exc), "warning")
+
+    return render_template(
+        'editais/novo.html',
+        migracao_pendente=migracao_pendente,
+        **dados,
     )
-    editais = res_editais.data or []
-
-    materias = safe_execute(supabase.table("materias").select("*").order("nome_materia")).data or []
-
-    return render_template('editais/index.html', editais=editais, materias=materias)
 
 
 @edital_bp.route('/aluno/editais/criar', methods=['POST'])
-@limiter.exempt
+@limiter.limit("30 per hour")
 @aluno_required
 def criar_edital():
-    titulo = request.form.get('titulo')
-    materias = request.form.getlist('materias[]')
-    topicos_list = request.form.getlist('topicos[]')
-
-    id_edital = None  # Initialize to avoid "possibly unbound" error
+    dados = request.get_json(silent=True) if request.is_json else None
+    if not isinstance(dados, dict):
+        return _erro_json(
+            "Envie os dados do edital no formato JSON.", 400
+        )
 
     try:
-        res_edital = safe_execute(supabase.table('editais_ciclo').insert({
-            'id_usuario': current_user.id,
-            'titulo': titulo
-        }))
-        id_edital = res_edital.data[0]['id_edital']
+        resultado = edital_service.criar_edital(current_user.id, dados)
+    except edital_service.DadosEditalInvalidos as exc:
+        return _erro_json(str(exc), 400)
+    except MigracaoEditalPendente as exc:
+        return _erro_json(str(exc), 503, "migracao_pendente")
+    except Exception as exc:
+        print(f"❌ Erro ao criar edital: {exc}")
+        return _erro_json(
+            "Erro interno ao criar o edital. Tente novamente.", 500
+        )
 
-        ordem_materia = 1
-        primeira_materia_id = None
-        primeiro_topico_id = None
+    return jsonify(
+        {
+            "sucesso": True,
+            **resultado,
+            "redirect": "/aluno/editais",
+        }
+    )
 
-        for i in range(len(materias)):
-            id_mat = int(materias[i])
-            ids_topicos_str = topicos_list[i] if i < len(topicos_list) else ''
 
-            if not ids_topicos_str:
-                continue
+@edital_bp.route('/aluno/editais/<int:id_edital>/modelo', methods=['GET'])
+@limiter.exempt
+@aluno_required
+def modelo_edital(id_edital):
+    try:
+        modelo = edital_service.obter_modelo_edital(
+            id_edital, current_user.id
+        )
+    except edital_service.EditalNaoEncontrado as exc:
+        return _erro_json(str(exc), 404)
+    except MigracaoEditalPendente as exc:
+        return _erro_json(str(exc), 503, "migracao_pendente")
+    except Exception as exc:
+        print(f"❌ Erro ao carregar modelo do edital {id_edital}: {exc}")
+        return _erro_json(
+            "Erro interno ao carregar o modelo do edital.", 500
+        )
+    return jsonify({"sucesso": True, "modelo": modelo})
 
-            res_mat = safe_execute(supabase.table('editais_materias').insert({
-                'id_edital': id_edital,
-                'id_materia': id_mat,
-                'id_usuario': current_user.id,
-                'ordem': ordem_materia
-            }))
-            id_edital_materia = res_mat.data[0]['id_edital_materia']
 
-            if ordem_materia == 1:
-                primeira_materia_id = id_edital_materia
+@edital_bp.route('/aluno/editais/importar', methods=['POST'])
+@limiter.limit("10 per hour")
+@aluno_required
+def importar_edital_texto():
+    dados = request.get_json(silent=True) if request.is_json else None
+    if not isinstance(dados, dict):
+        return _erro_json(
+            "Envie o texto do edital no formato JSON.", 400
+        )
 
-            ids_topicos = ids_topicos_str.split(',')
-            for j, t_id in enumerate(ids_topicos):
-                if not t_id.strip():
-                    continue
-                res_top = safe_execute(supabase.table('editais_topicos').insert({
-                    'id_edital_materia': id_edital_materia,
-                    'id_topico': int(t_id),
-                    'id_usuario': current_user.id
-                }))
+    try:
+        catalogo = edital_service.obter_catalogo(current_user.id)
+        resultado = edital_importacao.interpretar_edital(
+            current_user.id,
+            dados.get("texto"),
+            catalogo=catalogo,
+        )
+    except edital_importacao.ErroImportacaoEdital as exc:
+        status = 400 if exc.codigo in {
+            "sem_config",
+            "texto_curto",
+            "texto_longo",
+            "invalido",
+            "catalogo_vazio",
+        } else 422
+        return _erro_json(str(exc), status, exc.codigo)
+    except MigracaoEditalPendente as exc:
+        return _erro_json(str(exc), 503, "migracao_pendente")
+    except Exception as exc:
+        print(f"❌ Erro ao importar texto do edital: {exc}")
+        return _erro_json(
+            "Erro interno ao analisar o texto do edital.", 500
+        )
 
-                if ordem_materia == 1 and j == 0 and primeira_materia_id:
-                    primeiro_topico_id = res_top.data[0]['id_edital_topico']
-
-            ordem_materia += 1
-
-        if primeira_materia_id and primeiro_topico_id:
-            meta_inicial = _calcular_meta_dinamica(primeiro_topico_id)
-
-            safe_execute(supabase.table('editais_progresso').insert({
-                'id_edital': id_edital,
-                'id_usuario': current_user.id,
-                'materia_atual_id': primeira_materia_id,
-                'topico_atual_id': primeiro_topico_id,
-                'meta_dinamica': meta_inicial,
-                'historico_topicos': []
-            }))
-            flash(f"Edital '{titulo}' criado! O ciclo adaptativo está pronto.", "success")
-        else:
-            safe_execute(supabase.table('editais_ciclo').delete().eq('id_edital', id_edital))
-            flash("Você precisa selecionar ao menos um assunto para montar o edital.", "warning")
-
-    except Exception as e:
-        print(f"❌ Erro ao criar edital: {e}")
-        if id_edital is not None:
-            safe_execute(supabase.table('editais_ciclo').delete().eq('id_edital', id_edital))
-        flash("Erro interno ao criar o edital. Verifique os dados e tente novamente.", "danger")
-
-    return redirect('/aluno/editais')
+    return jsonify({"sucesso": True, **resultado})
 
 
 @edital_bp.route('/aluno/editais/estudar/<int:id_edital>')

@@ -10,8 +10,9 @@ casos de uso sem banco. Nenhuma função importa Flask.
 
 from __future__ import annotations
 
+import math
 import uuid as uuidlib
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Mapping, Sequence
 
 from repositories import edital_repo
@@ -95,6 +96,40 @@ def _normalizar_uuid(valor: Any) -> str | None:
         return str(uuidlib.UUID(str(valor)))
     except (TypeError, ValueError, AttributeError) as exc:
         raise DadosEditalInvalidos("request_id inválido") from exc
+
+
+def _peso_manual(valor: Any, campo: str) -> float | None:
+    if valor is None or valor == "":
+        return None
+    if isinstance(valor, bool):
+        raise DadosEditalInvalidos(f"{campo} inválido")
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise DadosEditalInvalidos(f"{campo} inválido") from exc
+    if not math.isfinite(numero) or numero < 0 or numero > 100:
+        raise DadosEditalInvalidos(f"{campo} deve estar entre 0 e 100")
+    return round(numero, 3)
+
+
+def _normalizar_data_prova(valor: Any) -> str | None:
+    if valor is None or valor == "":
+        return None
+    if isinstance(valor, datetime):
+        data = valor.date()
+    elif isinstance(valor, date):
+        data = valor
+    else:
+        texto = str(valor).strip()
+        if not texto:
+            return None
+        try:
+            data = date.fromisoformat(texto)
+        except ValueError as exc:
+            raise DadosEditalInvalidos("data da prova inválida") from exc
+    if data.year < 2000 or data.year > 2100:
+        raise DadosEditalInvalidos("data da prova fora do intervalo aceito")
+    return data.isoformat()
 
 
 def _carregar_edital(repo, id_edital: int, id_usuario: int) -> dict:
@@ -590,4 +625,258 @@ def listar_editais(id_usuario: Any, *, repo=None) -> list[dict]:
         edital["status"] = edital.get("status") or "ativo"
         editais.append(edital)
     return editais
+
+
+def _peso_lido(valor: Any) -> float | None:
+    """Leitura tolerante de pesos antigos (nunca bloqueia a duplicação)."""
+    if isinstance(valor, bool) or valor is None:
+        return None
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(numero) or numero < 0:
+        return None
+    return min(100.0, round(numero, 3))
+
+
+def obter_catalogo(id_usuario: Any, *, repo=None) -> dict:
+    """Agrupa o catálogo plano devolvido pela RPC por matéria.
+
+    O assistente usa `total_questoes` para mostrar o tamanho real de cada
+    matéria/tópico e impedir que uma matéria sem questões seja selecionada.
+    """
+    _inteiro_positivo(id_usuario, "id do usuário")
+    dados = _dicionario(_repo(repo).obter_catalogo())
+
+    materias = []
+    por_id: dict[int, dict] = {}
+    for item in _lista(dados.get("materias")):
+        if not isinstance(item, Mapping):
+            continue
+        identificador = _inteiro(item.get("id_materia"))
+        if identificador <= 0 or identificador in por_id:
+            continue
+        materia = {
+            "id_materia": identificador,
+            "nome_materia": str(item.get("nome_materia") or "").strip()
+            or f"Matéria {identificador}",
+            "total_questoes": max(0, _inteiro(item.get("total_questoes"))),
+            "topicos_com_questoes": max(
+                0, _inteiro(item.get("topicos_com_questoes"))
+            ),
+            "topicos": [],
+        }
+        por_id[identificador] = materia
+        materias.append(materia)
+
+    for item in _lista(dados.get("topicos")):
+        if not isinstance(item, Mapping):
+            continue
+        identificador = _inteiro(item.get("id_topico"))
+        id_materia = _inteiro(item.get("id_materia"))
+        materia = por_id.get(id_materia)
+        if identificador <= 0 or materia is None:
+            continue
+        materia["topicos"].append(
+            {
+                "id_topico": identificador,
+                "nome_topico": str(item.get("nome_topico") or "").strip()
+                or f"Tópico {identificador}",
+                "total_questoes": max(
+                    0, _inteiro(item.get("total_questoes"))
+                ),
+            }
+        )
+
+    return {
+        "materias": materias,
+        "total_materias": len(materias),
+        "total_topicos": sum(
+            len(materia["topicos"]) for materia in materias
+        ),
+    }
+
+
+def listar_bancas(*, repo=None) -> list[dict]:
+    """Bancas para o campo opcional de banca-alvo do assistente."""
+    bancas = []
+    for item in _lista(_repo(repo).listar_bancas()):
+        if not isinstance(item, Mapping):
+            continue
+        identificador = _inteiro(item.get("id_banca"))
+        nome = str(item.get("nome_banca") or "").strip()
+        if identificador > 0 and nome:
+            bancas.append(
+                {"id_banca": identificador, "nome_banca": nome}
+            )
+    return bancas
+
+
+def obter_dados_wizard(id_usuario: Any, *, repo=None) -> dict:
+    """Tudo o que a tela de cadastro precisa em uma única chamada.
+
+    A rota não conhece repositório nem RPC: recebe catálogo, bancas e os
+    editais que podem servir de modelo para duplicação.
+    """
+    usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    repo = _repo(repo)
+    return {
+        "catalogo": obter_catalogo(usuario, repo=repo),
+        "bancas": listar_bancas(repo=repo),
+        "editais": listar_editais(usuario, repo=repo),
+    }
+
+
+def obter_modelo_edital(
+    id_edital: Any, id_usuario: Any, *, repo=None
+) -> dict:
+    """Estrutura de um edital existente para usar como modelo no wizard."""
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    dados = _repo(repo).obter_estrutura_edital(id_edital, id_usuario)
+    if not dados:
+        raise EditalNaoEncontrado("Edital não encontrado ou sem permissão.")
+
+    estrutura = _dicionario(dados)
+    materias = []
+    for materia in _lista(estrutura.get("materias")):
+        if not isinstance(materia, Mapping):
+            continue
+        identificador = _inteiro(materia.get("id_materia"))
+        if identificador <= 0:
+            continue
+        topicos = []
+        for topico in _lista(materia.get("topicos")):
+            if not isinstance(topico, Mapping):
+                continue
+            id_topico = _inteiro(topico.get("id_topico"))
+            if id_topico <= 0:
+                continue
+            topicos.append(
+                {
+                    "id_topico": id_topico,
+                    "peso_manual": _peso_lido(topico.get("peso_manual")),
+                }
+            )
+        if not topicos:
+            continue
+        materias.append(
+            {
+                "id_materia": identificador,
+                "peso_manual": _peso_lido(materia.get("peso_manual")),
+                "topicos": topicos,
+            }
+        )
+
+    if not materias:
+        raise EditalNaoEncontrado("O edital modelo não tem matérias.")
+
+    banca = _inteiro(estrutura.get("banca_alvo_id"))
+    data_prova = estrutura.get("data_prova")
+    return {
+        "id_edital": id_edital,
+        "titulo": estrutura.get("titulo") or "",
+        "banca_alvo_id": banca if banca > 0 else None,
+        "data_prova": str(data_prova)[:10] if data_prova else None,
+        "materias": materias,
+    }
+
+
+def criar_edital(id_usuario: Any, dados: Any, *, repo=None) -> dict:
+    """Valida a estrutura do assistente e cria o edital de forma transacional."""
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    if not isinstance(dados, Mapping):
+        raise DadosEditalInvalidos("dados do edital inválidos")
+
+    titulo = str(dados.get("titulo") or "").strip()
+    if len(titulo) < 3:
+        raise DadosEditalInvalidos("O título deve ter ao menos 3 caracteres.")
+    if len(titulo) > 160:
+        raise DadosEditalInvalidos("O título deve ter no máximo 160 caracteres.")
+
+    if dados.get("banca_alvo_id") in (None, ""):
+        banca = None
+    else:
+        banca = _inteiro_positivo(dados.get("banca_alvo_id"), "id da banca")
+    data_prova = _normalizar_data_prova(dados.get("data_prova"))
+
+    materias_raw = dados.get("materias")
+    if not isinstance(materias_raw, (list, tuple)) or not materias_raw:
+        raise DadosEditalInvalidos("Selecione ao menos uma matéria.")
+    if len(materias_raw) > 60:
+        raise DadosEditalInvalidos("Selecione no máximo 60 matérias.")
+
+    estrutura = []
+    materias_vistas: set[int] = set()
+    total_topicos = 0
+    for materia in materias_raw:
+        if not isinstance(materia, Mapping):
+            raise DadosEditalInvalidos("Matéria inválida na seleção.")
+        id_materia = _inteiro_positivo(
+            materia.get("id_materia"), "id da matéria"
+        )
+        if id_materia in materias_vistas:
+            raise DadosEditalInvalidos("Matéria repetida na seleção.")
+        materias_vistas.add(id_materia)
+
+        peso_materia = _peso_manual(
+            materia.get("peso_manual"), "peso da matéria"
+        )
+        topicos_raw = materia.get("topicos")
+        if not isinstance(topicos_raw, (list, tuple)) or not topicos_raw:
+            raise DadosEditalInvalidos(
+                "Cada matéria precisa de ao menos um tópico."
+            )
+
+        topicos = []
+        topicos_vistos: set[int] = set()
+        for topico in topicos_raw:
+            if isinstance(topico, Mapping):
+                id_topico = _inteiro_positivo(
+                    topico.get("id_topico"), "id do tópico"
+                )
+                peso_topico = _peso_manual(
+                    topico.get("peso_manual"), "peso do tópico"
+                )
+            else:
+                id_topico = _inteiro_positivo(topico, "id do tópico")
+                peso_topico = None
+            if id_topico in topicos_vistos:
+                raise DadosEditalInvalidos("Tópico repetido na mesma matéria.")
+            topicos_vistos.add(id_topico)
+            topicos.append(
+                {
+                    "id_topico": id_topico,
+                    "peso_manual": peso_topico,
+                }
+            )
+
+        total_topicos += len(topicos)
+        estrutura.append(
+            {
+                "id_materia": id_materia,
+                "peso_manual": peso_materia,
+                "topicos": topicos,
+            }
+        )
+
+    if total_topicos > 400:
+        raise DadosEditalInvalidos("Selecione no máximo 400 tópicos.")
+
+    id_edital = _repo(repo).criar_edital(
+        id_usuario,
+        titulo,
+        estrutura,
+        banca_alvo_id=banca,
+        data_prova=data_prova,
+    )
+    return {
+        "id_edital": id_edital,
+        "titulo": titulo,
+        "materias": len(estrutura),
+        "topicos": total_topicos,
+        "banca_alvo_id": banca,
+        "data_prova": data_prova,
+    }
 
