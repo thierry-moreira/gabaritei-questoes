@@ -2,167 +2,222 @@
 {% import 'components/edital_components.html' as edital_comp %}
 {% import 'macros/ui_components.html' as ui %}
 {% block content %}
-<div class="container mt-4 mb-5">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_editais.css') }}">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill text-primary me-2"></i> Raio-X do Edital</h2>
-            <p class="text-muted">{{ edital.titulo }}</p>
+<div class="container py-4 edital-dashboard">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+        <div class="min-w-0">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h2 class="fw-bold mb-0">
+                    <i class="bi bi-pie-chart-fill text-primary me-2"></i> Raio-X do Edital
+                </h2>
+                {{ edital_comp.render_estado_badge(geral.estado) }}
+            </div>
+            <p class="text-muted mb-0">
+                {{ edital.titulo }}
+                {% if banca_nome %}<span class="mx-1">·</span> Banca alvo: <strong>{{ banca_nome }}</strong>{% endif %}
+                {% if edital.data_prova %}<span class="mx-1">·</span> Prova: {{ edital.data_prova[:10] }}{% endif %}
+            </p>
         </div>
-        {{ ui.render_page_action('Voltar', icon='arrow-left', href='/aluno/editais', variant='ghost') }}
+        <div class="d-flex flex-wrap gap-2">
+            {{ ui.render_page_action('Estudar agora', icon='play-fill', href=url_for('edital.estudar_edital', id_edital=edital.id_edital)) }}
+            {{ ui.render_page_action('Voltar', icon='arrow-left', href='/aluno/editais', variant='ghost') }}
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 text-white h-100 rounded-4" style="background: linear-gradient(135deg, #0ea5e9, #0284c7) !important;">
-                <div class="card-body p-4 d-flex align-items-center">
-                    <div class="bg-white bg-opacity-10 p-3 rounded-circle me-3">
-                        <i class="bi bi-bullseye fs-1 text-white"></i>
-                    </div>
-                    <div>
-                        <p class="small text-white-50 mb-0 fw-bold">TAXA DE ACERTO GLOBAL</p>
-                        <h1 class="fw-bold mb-0 display-5">{{ desempenho_geral }}%</h1>
-                    </div>
-                </div>
+        <div class="col-6 col-xl-3">
+            <div class="edital-metrica h-100">
+                <div class="edital-metrica-icone edital-metrica-azul"><i class="bi bi-bullseye"></i></div>
+                <p class="edital-metrica-rotulo">Taxa de acerto</p>
+                <h3 class="edital-metrica-valor">{{ geral.taxa }}%</h3>
+                <p class="edital-metrica-dica">{{ geral.acertadas }} acertos em {{ geral.tentativas }} tentativas</p>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 text-white h-100 rounded-4" style="background: linear-gradient(135deg, #10b981, #059669) !important;">
-                <div class="card-body p-4 d-flex align-items-center">
-                    <div class="bg-white bg-opacity-10 p-3 rounded-circle me-3">
-                        <i class="bi bi-ui-checks fs-1 text-white"></i>
-                    </div>
-                    <div>
-                        <p class="small text-white-50 mb-0 fw-bold">QUESTÕES RESOLVIDAS</p>
-                        <h1 class="fw-bold mb-0 display-5">{{ total_resolvidas }}</h1>
-                    </div>
-                </div>
+        <div class="col-6 col-xl-3">
+            <div class="edital-metrica h-100">
+                <div class="edital-metrica-icone edital-metrica-verde"><i class="bi bi-bounding-box"></i></div>
+                <p class="edital-metrica-rotulo">Cobertura do banco</p>
+                <h3 class="edital-metrica-valor">{{ geral.percentual_concluido }}%</h3>
+                <p class="edital-metrica-dica">{{ geral.resolvidas }} de {{ geral.total_questoes }} questões vistas</p>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 h-100 rounded-4"
-                style="background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;">
-                <div class="card-body p-4 d-flex align-items-center text-white">
-                    <div class="bg-white bg-opacity-10 p-3 rounded-circle me-3">
-                        <i class="bi bi-cpu fs-1 text-white"></i>
-                    </div>
-                    <div>
-                        <p class="small text-white-50 mb-0 fw-bold">MODO CICLO</p>
-                        <h5 class="fw-bold mb-0">Adaptativo</h5>
-                        <small class="opacity-75">Ciclo adaptativo</small>
-                    </div>
-                </div>
+        <div class="col-6 col-xl-3">
+            <div class="edital-metrica h-100">
+                <div class="edital-metrica-icone edital-metrica-violeta"><i class="bi bi-check2-circle"></i></div>
+                <p class="edital-metrica-rotulo">Tópicos dominados</p>
+                <h3 class="edital-metrica-valor">{{ geral.topicos_dominados }}<span class="fs-6 text-muted"> / {{ geral.topicos_total }}</span></h3>
+                <p class="edital-metrica-dica">{{ geral.topicos_banco_esgotado }} com banco esgotado</p>
             </div>
         </div>
-    </div>
-
-    {% if topicos_prioridade %}
-    <div class="card shadow-sm border-0 mb-4 rounded-4">
-        <div class="card-header bg-white border-0 pt-4 px-4">
-            <h5 class="fw-bold mb-0"><i class="bi bi-sort-numeric-down text-primary me-2"></i>Ranking de Prioridades do
-                Algoritmo</h5>
-            <small class="text-muted">O que o sistema vai priorizar no seu próximo ciclo</small>
-        </div>
-        <div class="card-body px-4 pb-4">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="bg-primary bg-opacity-10">
-                        <tr>
-                            <th>#</th>
-                            <th>Matéria</th>
-                            <th>Tópico</th>
-                            <th>Taxa Acerto</th>
-                            <th>Prioridade</th>
-                            <th>Meta Próx. Ciclo</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for t in topicos_prioridade[:10] %}
-                        {% set m_nome = '' %}
-                        {% for m in materias %}
-                        {% for tm in m.editais_topicos %}
-                        {% if tm.id_edital_topico == t.id_edital_topico %}
-                        {% set m_nome = m.nome %}
-                        {% endif %}
-                        {% endfor %}
-                        {% endfor %}
-                        <tr>
-                            <td class="fw-bold text-muted">{{ loop.index }}</td>
-                            <td><span class="badge bg-secondary">{{ m_nome }}</span></td>
-                            <td class="fw-bold">{{ t.nome }}</td>
-                            <td>
-                                {% if t.taxa_acerto is defined and t.questoes_resolvidas is defined and
-                                t.questoes_resolvidas > 0 %}
-                                <span
-                                    class="fw-bold {% if t.taxa_acerto < 60 %}text-danger{% elif t.taxa_acerto < 80 %}text-warning{% else %}text-success{% endif %}">
-                                    {{ t.taxa_acerto }}%
-                                </span>
-                                <small class="text-muted d-block">{{ t.questoes_resolvidas }} q.</small>
-                                {% else %}
-                                <span class="text-muted">—</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <span class="badge bg-{{ t.badge_cor }} fw-bold px-3 py-2">
-                                    {% if t.nivel_prioridade == 'alta' %}🔴 Alta
-                                    {% elif t.nivel_prioridade == 'media' %}🟡 Média
-                                    {% else %}🟢 Baixa
-                                    {% endif %}
-                                </span>
-                            </td>
-                            <td>
-                                <span class="badge bg-primary bg-opacity-10 text-primary fw-bold px-3 py-2">
-                                    {{ t.meta_dinamica }} questões
-                                </span>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <div class="col-6 col-xl-3">
+            <div class="edital-metrica h-100">
+                <div class="edital-metrica-icone edital-metrica-laranja"><i class="bi bi-calendar-check"></i></div>
+                <p class="edital-metrica-rotulo">Última atividade</p>
+                {% if geral.dias_sem_estudar is none %}
+                    <h3 class="edital-metrica-valor edital-metrica-valor-texto">Ainda não iniciou</h3>
+                    <p class="edital-metrica-dica">Seu primeiro ciclo começa agora</p>
+                {% elif geral.dias_sem_estudar == 0 %}
+                    <h3 class="edital-metrica-valor">Hoje</h3>
+                    <p class="edital-metrica-dica">Continue no ritmo</p>
+                {% else %}
+                    <h3 class="edital-metrica-valor">{{ geral.dias_sem_estudar }}<span class="fs-6 text-muted"> dia(s)</span></h3>
+                    <p class="edital-metrica-dica">desde a última tentativa</p>
+                {% endif %}
             </div>
         </div>
     </div>
-    {% endif %}
 
     {% if pontos_atencao %}
-    <div class="card shadow-sm border-danger border-2 mb-5 rounded-4 overflow-hidden">
-        <div class="card-header bg-danger text-white fw-bold py-3">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i> Alerta de Desempenho Crítico
-            <span class="d-block small fw-normal mt-1 opacity-75">Assuntos onde você está com menos de 60% de acerto. É
-                hora de revisar a teoria!</span>
-        </div>
-        <ul class="list-group list-group-flush">
-            {% for p in pontos_atencao %}
-            <li class="list-group-item d-flex justify-content-between align-items-center p-3 bg-danger bg-opacity-10">
-                <div>
-                    <span class="badge bg-danger mb-1">{{ p.materia }}</span>
-                    <h6 class="mb-0 fw-bold text-dark">{{ p.topico }}</h6>
-                    <small class="text-muted">
-                        {{ p.resolvidas }} questões feitas neste ciclo ·
-                        <span class="text-danger fw-bold">Prioridade {{ p.peso_adaptativo }}</span> ·
-                        Próxima meta: {{ p.meta_dinamica }} questões
-                    </small>
-                </div>
-                <div class="text-end d-flex flex-column align-items-end gap-2">
+        <div class="card border-0 shadow-sm rounded-4 mb-4 edital-alerta">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div>
-                        <h4 class="mb-0 fw-bold text-danger">{{ p.taxa }}%</h4>
-                        <small class="text-danger fw-bold">de acerto</small>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Pontos de atenção</h5>
+                        <p class="text-muted small mb-0">Tópicos com pelo menos 3 tentativas e menos de 60% de acerto.</p>
                     </div>
-                    <a href="{{ url_for('questao.resolver_questoes', id_materia=p.id_materia, id_topico=p.id_topico) }}"
-                        class="btn btn-warning btn-sm fw-bold shadow-sm">
-                        <i class="bi bi-arrow-repeat"></i> Revisar
-                    </a>
                 </div>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
+                <div class="row g-2">
+                    {% for p in pontos_atencao %}
+                        <div class="col-12 col-xl-6">
+                            <div class="edital-atencao-item">
+                                <div class="min-w-0">
+                                    <span class="small text-muted d-block text-truncate">{{ p.nome_materia }}</span>
+                                    <span class="fw-semibold d-block text-truncate">{{ p.nome_topico }}</span>
+                                    <span class="small text-muted">{{ p.resolvidas }} vistas · cobertura {{ p.cobertura }}% · meta {{ p.meta }}</span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    <span class="fw-bold text-danger">{{ p.taxa }}%</span>
+                                    <a href="{{ url_for('edital.estudar_edital', id_edital=edital.id_edital, materia=p.id_materia, topico=p.id_topico) }}"
+                                       class="btn btn-sm btn-outline-danger fw-bold">
+                                        Revisar
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
     {% endif %}
 
-    <h5 class="fw-bold mb-3"><i class="bi bi-list-nested me-2"></i> Desempenho por Disciplina</h5>
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-xl-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3-fill text-primary me-2"></i>Plano do próximo ciclo</h5>
+                            <p class="text-muted small mb-0">
+                                60% prioridade · 20% revisão · 20% cobertura.
+                                {{ plano.total_cotas }} de {{ plano.total_vagas }} vagas preenchidas.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0 edital-tabela">
+                            <thead>
+                                <tr>
+                                    <th>Matéria</th>
+                                    <th class="text-center">Importância</th>
+                                    <th class="text-center">Cobertura</th>
+                                    <th class="text-center">Cota</th>
+                                    <th class="text-end">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for m in plano.materias %}
+                                    <tr>
+                                        <td>
+                                            <span class="fw-semibold d-block">{{ m.nome_materia }}</span>
+                                            <span class="small text-muted">
+                                                {% if m.concluida %}
+                                                    Matéria concluída
+                                                {% else %}
+                                                    taxa {{ m.taxa }}% · {{ m.resolvidas }}/{{ m.total_questoes }} vistas
+                                                {% endif %}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge edital-badge-neutro">{{ m.importancia }}</span>
+                                        </td>
+                                        <td class="text-center">{{ m.cobertura }}%</td>
+                                        <td class="text-center">
+                                            <span class="badge {% if m.cota > 0 %}bg-primary{% else %}edital-badge-neutro{% endif %} rounded-pill px-3">
+                                                {{ m.cota }}
+                                            </span>
+                                        </td>
+                                        <td class="text-end">
+                                            {% if m.concluida %}
+                                                <span class="small text-muted">—</span>
+                                            {% else %}
+                                                <a href="{{ url_for('edital.estudar_edital', id_edital=edital.id_edital, materia=m.id_materia) }}"
+                                                   class="btn btn-sm btn-outline-primary fw-bold">
+                                                    Focar
+                                                </a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">Nenhuma matéria cadastrada neste edital.</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-    {# ACORDEÃO DE DESEMPENHO (Componentizado) #}
-    {{ edital_comp.render_performance_accordion(materias) }}
+        <div class="col-12 col-xl-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <h5 class="fw-bold mb-1"><i class="bi bi-sort-numeric-down text-primary me-2"></i>Prioridades do motor</h5>
+                        <p class="text-muted small mb-0">Importância normalizada, desempenho e cobertura em uma única fila.</p>
+                    </div>
+                    <div class="d-flex flex-column gap-2">
+                        {% for t in ranking[:8] %}
+                            <div class="edital-ranking-item">
+                                <div class="d-flex align-items-start gap-2 min-w-0">
+                                    <span class="edital-ranking-numero">{{ loop.index }}</span>
+                                    <div class="min-w-0">
+                                        <span class="small text-muted d-block text-truncate">{{ t.nome_materia }}</span>
+                                        <span class="fw-semibold d-block text-truncate">{{ t.nome_topico }}</span>
+                                        <span class="small text-muted">
+                                            taxa {{ t.taxa }}% · cobertura {{ t.cobertura }}% · meta {{ t.meta }}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    <span class="badge edital-badge-prioridade-{{ t.rotulo_prioridade }}">{{ t.rotulo_prioridade }}</span>
+                                    <a href="{{ url_for('edital.estudar_edital', id_edital=edital.id_edital, materia=t.id_materia, topico=t.id_topico) }}"
+                                       class="btn btn-sm btn-outline-primary fw-bold">
+                                        <i class="bi bi-play-fill"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        {% else %}
+                            <p class="text-muted mb-0">O ranking aparece depois que o edital tiver questões no banco.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-list-nested text-primary me-2"></i>Desempenho por disciplina</h5>
+            <p class="text-muted small mb-0">Cobertura real do banco, domínio e banco esgotado são estados diferentes.</p>
+        </div>
+        <a href="{{ url_for('edital.estudar_edital', id_edital=edital.id_edital, nova=1) }}"
+           class="btn btn-sm btn-outline-primary fw-bold">
+            <i class="bi bi-arrow-repeat me-1"></i> Montar novo ciclo
+        </a>
+    </div>
+
+    {{ edital_comp.render_painel_accordion(materias, topicos, edital.id_edital) }}
 </div>
 {% endblock %}

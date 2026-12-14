@@ -1,11 +1,23 @@
 import random
 from datetime import datetime, timezone
-from flask import Blueprint, render_template, request, redirect, flash, jsonify
+from flask import (
+    Blueprint,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_login import current_user
 
 from banco_dados_aluno import supabase
 from extensoes import limiter
-from repositories.edital_repo import MigracaoEditalPendente
+from repositories.edital_repo import (
+    ErroRespostaEdital,
+    MigracaoEditalPendente,
+)
 from services import edital_importacao, edital_service
 from utils import safe_execute, aluno_required
 
@@ -412,100 +424,251 @@ def importar_edital_texto():
     return jsonify({"sucesso": True, **resultado})
 
 
+PAPEIS_SESSAO = ('prioridade', 'revisao', 'cobertura')
+
+
+def _chave_sessao_estudo(id_edital):
+    return f'edital_sessao_estudo_{int(id_edital)}'
+
+
+def _foco_da_requisicao():
+    foco = {}
+    for parametro, campo in (
+        ('materia', 'id_materia'),
+        ('topico', 'id_topico'),
+    ):
+        valor = request.args.get(parametro)
+        if valor in (None, ''):
+            continue
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError):
+            continue
+        if numero > 0:
+            foco[campo] = numero
+    return foco or None
+
+
+def _tamanho_da_requisicao():
+    valor = request.args.get('tamanho')
+    if valor in (None, ''):
+        return None
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _carregar_sessao_estudo(id_edital):
+    dados = session.get(_chave_sessao_estudo(id_edital))
+    if not isinstance(dados, dict):
+        return None
+
+    brutos = dados.get('itens')
+    if not isinstance(brutos, list):
+        return None
+
+    itens = []
+    for par in brutos:
+        if not isinstance(par, (list, tuple)) or len(par) != 2:
+            continue
+        try:
+            id_questao = int(par[0])
+        except (TypeError, ValueError):
+            continue
+        papel = par[1] if par[1] in PAPEIS_SESSAO else 'prioridade'
+        if id_questao > 0:
+            itens.append([id_questao, papel])
+
+    if brutos and not itens:
+        return None
+
+    try:
+        posicao = int(dados.get('posicao') or 0)
+    except (TypeError, ValueError):
+        posicao = 0
+
+    foco = dados.get('foco')
+    if not isinstance(foco, dict):
+        foco = None
+
+    return {
+        'id_edital': int(id_edital),
+        'titulo': str(dados.get('titulo') or 'Edital'),
+        'itens': itens,
+        'posicao': max(0, posicao),
+        'foco': foco,
+        'tamanho_solicitado': dados.get('tamanho_solicitado'),
+        'revisao_forcada': bool(dados.get('revisao_forcada')),
+        'foco_vazio': bool(dados.get('foco_vazio')),
+    }
+
+
+def _salvar_sessao_estudo(id_edital, resultado):
+    itens = []
+    for item in resultado.get('itens') or []:
+        try:
+            id_questao = int(item.get('id_questao'))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if id_questao <= 0:
+            continue
+        papel = item.get('papel')
+        if papel not in PAPEIS_SESSAO:
+            papel = 'prioridade'
+        itens.append([id_questao, papel])
+
+    foco = resultado.get('foco')
+    if not isinstance(foco, dict):
+        foco = None
+
+    dados = {
+        'itens': itens,
+        'posicao': 0,
+        'foco': foco,
+        'tamanho_solicitado': resultado.get('tamanho_solicitado'),
+        'revisao_forcada': bool(resultado.get('revisao_forcada')),
+        'foco_vazio': bool(resultado.get('foco_vazio')),
+    }
+    session[_chave_sessao_estudo(id_edital)] = dados
+    return dados
+
+
+def _contar_papeis(itens):
+    return {
+        papel: sum(1 for _, atual in itens if atual == papel)
+        for papel in PAPEIS_SESSAO
+    }
+
+
+def _url_estudo(id_edital, posicao):
+    return url_for(
+        'edital.estudar_edital',
+        id_edital=int(id_edital),
+        pos=int(posicao),
+    )
+
+
 @edital_bp.route('/aluno/editais/estudar/<int:id_edital>')
 @limiter.exempt
 @aluno_required
 def estudar_edital(id_edital):
+    """Entrega a sessão mista do motor adaptativo, questão a questão.
+
+    A fila é guardada na sessão assinada do Flask apenas com ids e papéis; o
+    conteúdo da questão é recarregado do banco a cada página e validado contra
+    o escopo do edital. Assim um cookie antigo nunca injeta enunciado ou
+    alternativa.
+    """
     try:
-        res_edital_check = safe_execute(
-            supabase.table('editais_ciclo')
-            .select('id_edital')
-            .eq('id_edital', id_edital)
-            .eq('id_usuario', current_user.id)
-            .single()
+        edital_atual = edital_service.validar_posse_edital(
+            id_edital, current_user.id
         )
-        if not res_edital_check.data:
-            flash("Edital não encontrado ou sem permissão de acesso.", "warning")
-            return redirect('/aluno/editais')
+        foco = _foco_da_requisicao()
+        tamanho = _tamanho_da_requisicao()
+        nova = request.args.get('nova') in ('1', 'true', 'sim')
 
-        res_progresso = safe_execute(
-            supabase.table('editais_progresso').select('*').eq('id_edital', id_edital).single()
-        )
-        progresso = res_progresso.data
+        dados_sessao = _carregar_sessao_estudo(id_edital)
+        recriar = dados_sessao is None or nova
+        if dados_sessao and not recriar:
+            if foco is not None and foco != dados_sessao.get('foco'):
+                recriar = True
+            if (
+                tamanho is not None
+                and dados_sessao.get('tamanho_solicitado') != tamanho
+            ):
+                recriar = True
 
-        if not progresso:
-            flash("Erro ao carregar o progresso do edital.", "danger")
-            return redirect('/aluno/editais')
+        if recriar:
+            resultado = edital_service.montar_sessao(
+                id_edital,
+                current_user.id,
+                tamanho=tamanho,
+                foco=foco,
+            )
+            dados_sessao = _salvar_sessao_estudo(id_edital, resultado)
 
-        id_edital_materia_atual = progresso.get('materia_atual_id')
-        id_edital_topico_atual = progresso.get('topico_atual_id')
-        meta_dinamica = progresso.get('meta_dinamica') or 10
-        feitas_agora = progresso.get('questoes_resolvidas_neste_topico') or 0
-
-        if not id_edital_topico_atual:
-            flash("🎉 Parabéns! Você concluiu 100% deste edital!", "success")
-            return redirect('/aluno/editais')
-
-        res_mat = safe_execute(
-            supabase.table('editais_materias')
-            .select('materias(nome_materia)')
-            .eq('id_edital_materia', id_edital_materia_atual).single()
-        )
-
-        res_top = safe_execute(
-            supabase.table('editais_topicos')
-            .select('id_topico, topicos(nome_topico)')
-            .eq('id_edital_topico', id_edital_topico_atual).single()
-        )
-
-        real_id_topico = res_top.data['id_topico']
-        nome_materia = res_mat.data['materias']['nome_materia']
-        nome_topico = res_top.data['topicos']['nome_topico']
-
-        res_hist = safe_execute(
-            supabase.table('historico_respostas').select('id_questao').eq('id_usuario', current_user.id)
-        )
-        ids_feitos = [h['id_questao'] for h in (res_hist.data or [])]
-
-        query_q = supabase.table('view_questoes_completa').select('*').eq('id_topico', real_id_topico)
-
-        if ids_feitos:
-            query_q = query_q.not_.in_('id_questao', ids_feitos)
-
-        res_q = safe_execute(query_q.limit(50))
-        pool_questoes = res_q.data or []
+        itens = dados_sessao['itens']
+        total = len(itens)
+        posicao = dados_sessao.get('posicao') or 0
+        try:
+            posicao = int(request.args.get('pos', posicao))
+        except (TypeError, ValueError):
+            posicao = 0
+        posicao = max(0, min(posicao, total))
 
         questao = None
-        if pool_questoes:
-            questao = random.choice(pool_questoes)
-        else:
-            success = _avancar_ciclo_edital(id_edital, marcar_concluido=True)[0]
-            if success:
-                flash("Todas as questões inéditas deste tópico foram concluídas. Avançando...", "info")
-            return redirect(f'/aluno/editais/estudar/{id_edital}')
+        alternativas = None
+        papel_atual = None
+        while posicao < total:
+            id_questao, papel = itens[posicao]
+            try:
+                dados_questao = edital_service.obter_questao_estudo(
+                    id_edital, current_user.id, id_questao
+                )
+            except edital_service.QuestaoNaoEncontrada:
+                posicao += 1
+                continue
+            questao = dados_questao['questao']
+            alternativas = dados_questao['alternativas']
+            papel_atual = papel
+            break
 
-        if questao:
-            if not questao.get('texto_base'):
-                questao['texto_base'] = ""
+        dados_sessao['posicao'] = posicao
+        session[_chave_sessao_estudo(id_edital)] = dados_sessao
 
-            res_alt = safe_execute(
-                supabase.table('alternativas_questao').select('*').eq('id_questao', questao['id_questao'])
-            )
-            questao['alternativas_questao'] = sorted(res_alt.data or [], key=lambda x: x.get('letra', ''))
+        proxima_url = _url_estudo(id_edital, min(posicao + 1, total))
+        parametros_nova = {'id_edital': id_edital, 'nova': 1}
+        foco_sessao = dados_sessao.get('foco') or {}
+        if foco_sessao.get('id_materia'):
+            parametros_nova['materia'] = foco_sessao['id_materia']
+        if foco_sessao.get('id_topico'):
+            parametros_nova['topico'] = foco_sessao['id_topico']
+        if dados_sessao.get('tamanho_solicitado'):
+            parametros_nova['tamanho'] = dados_sessao['tamanho_solicitado']
+        nova_url = url_for('edital.estudar_edital', **parametros_nova)
+        resumo = {
+            'tamanho': total,
+            'papeis': _contar_papeis(itens),
+            'foco': dados_sessao.get('foco'),
+            'foco_vazio': dados_sessao.get('foco_vazio', False),
+            'revisao_forcada': dados_sessao.get('revisao_forcada', False),
+            'tamanho_solicitado': dados_sessao.get('tamanho_solicitado'),
+        }
+        edital_info = {
+            'id_edital': id_edital,
+            'titulo': edital_atual.get('titulo')
+            or dados_sessao.get('titulo')
+            or 'Edital',
+        }
 
-        return render_template('editais/estudar.html',
-                               id_edital=id_edital,
-                               materia=nome_materia,
-                               topico=nome_topico,
-                               meta=meta_dinamica,
-                               feitas=feitas_agora,
-                               questao=questao)
+        return render_template(
+            'editais/estudar.html',
+            id_edital=id_edital,
+            edital=edital_info,
+            sessao=resumo,
+            posicao=posicao,
+            total=total,
+            questao=questao,
+            alternativas=alternativas,
+            papel=papel_atual,
+            proxima_url=proxima_url,
+            nova_url=nova_url,
+            concluida=total > 0 and posicao >= total,
+            sem_questoes=total == 0,
+        )
 
+    except edital_service.EditalNaoEncontrado as exc:
+        flash(str(exc), "warning")
+        return redirect('/aluno/editais')
+    except MigracaoEditalPendente as exc:
+        flash(str(exc), "warning")
+        return redirect('/aluno/editais')
     except Exception as e:
         import traceback
         print(f"❌ Erro na Rota Estudar Edital: {e}")
         print(f"❌ Traceback completo:\n{traceback.format_exc()}")
-        flash("Erro ao carregar a questão do ciclo.", "danger")
+        flash("Erro ao carregar a sessão de estudo.", "danger")
         return redirect('/aluno/editais')
 
 
@@ -513,134 +676,119 @@ def estudar_edital(id_edital):
 @limiter.exempt
 @aluno_required
 def responder_edital():
-    dados = request.get_json()
-    id_edital = dados.get('id_edital')
-    id_questao = dados.get('id_questao')
-    letra_escolhida = dados.get('alternativa')
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return _erro_json(
+            "Envie a resposta no formato JSON.", 400
+        )
 
-    res_ownership = safe_execute(
-        supabase.table('editais_ciclo').select('id_edital')
-        .eq('id_edital', id_edital).eq('id_usuario', current_user.id).single()
-    )
-    if not res_ownership.data:
-        return jsonify({"sucesso": False, "erro": "Edital não encontrado ou sem permissão."}), 403
+    posicao_enviada = None
+    if dados.get('posicao') not in (None, ''):
+        try:
+            posicao_enviada = int(dados.get('posicao'))
+        except (TypeError, ValueError):
+            return _erro_json("Posição da questão inválida.", 400)
+        if posicao_enviada < 0:
+            return _erro_json("Posição da questão inválida.", 400)
+
+        try:
+            edital_service.validar_posse_edital(
+                dados.get('id_edital'), current_user.id
+            )
+        except edital_service.DadosEditalInvalidos as exc:
+            return _erro_json(str(exc), 400)
+        except edital_service.EditalNaoEncontrado as exc:
+            return _erro_json(str(exc), 403)
+
+        try:
+            edital_sessao = int(dados.get('id_edital'))
+            questao_sessao = int(dados.get('id_questao'))
+        except (TypeError, ValueError):
+            edital_sessao = 0
+            questao_sessao = 0
+
+        if edital_sessao > 0 and questao_sessao > 0:
+            sessao_estudo = _carregar_sessao_estudo(edital_sessao)
+            if sessao_estudo:
+                itens_sessao = sessao_estudo['itens']
+                if (
+                    posicao_enviada >= len(itens_sessao)
+                    or itens_sessao[posicao_enviada][0] != questao_sessao
+                ):
+                    return _erro_json(
+                        "A posição não corresponde à questão desta sessão.",
+                        409,
+                    )
 
     try:
-        res_prog = safe_execute(
-            supabase.table("editais_progresso").select("*").eq("id_edital", id_edital).single()
+        resultado = edital_service.responder_questao(
+            dados.get('id_edital'),
+            current_user.id,
+            dados.get('id_questao'),
+            letra=dados.get('alternativa'),
+            id_alternativa=dados.get('id_alternativa'),
+            request_id=dados.get('request_id'),
+            tempo_resposta_ms=dados.get('tempo_resposta_ms'),
         )
-        progresso = res_prog.data
-        if not progresso or not progresso.get('topico_atual_id'):
-            return jsonify({"sucesso": False, "erro": "Nenhum tópico ativo neste edital."}), 409
-
-        id_mat_atual = progresso['materia_atual_id']
-        id_top_atual = progresso['topico_atual_id']
-
-        # A questão enviada precisa pertencer ao tópico atual do edital. Sem esta
-        # checagem, um payload arbitrário creditava contadores no tópico/matéria
-        # atual mesmo com uma questão de outro assunto (ou de outro edital).
-        res_topico_atual = safe_execute(
-            supabase.table("editais_topicos").select("id_topico")
-            .eq("id_edital_topico", id_top_atual).single()
+    except edital_service.DadosEditalInvalidos as exc:
+        return _erro_json(str(exc), 400)
+    except edital_service.EditalNaoEncontrado as exc:
+        return _erro_json(str(exc), 403)
+    except edital_service.QuestaoNaoEncontrada as exc:
+        return _erro_json(str(exc), 404)
+    except MigracaoEditalPendente as exc:
+        return _erro_json(str(exc), 503, "migracao_pendente")
+    except ErroRespostaEdital as exc:
+        print(f"❌ RPC de resposta do edital falhou: {exc}")
+        return _erro_json(
+            "Não foi possível registrar a resposta no banco.", 502
         )
-        if not res_topico_atual.data:
-            return jsonify({"sucesso": False, "erro": "Tópico atual não encontrado."}), 409
-
-        res_questao_topico = safe_execute(
-            supabase.table("view_questoes_completa").select("id_topico")
-            .eq("id_questao", id_questao).single()
-        )
-        id_topico_questao = (res_questao_topico.data or {}).get('id_topico')
-        if id_topico_questao != res_topico_atual.data.get('id_topico'):
-            return jsonify({
-                "sucesso": False,
-                "erro": "Esta questão não pertence ao tópico atual do edital."
-            }), 422
-
-        query_alt = supabase.table("alternativas_questao").select(
-            "id_alternativa, letra, is_correct"
-        ).eq("id_questao", id_questao).order("letra")
-        res_alt = safe_execute(query_alt)
-        alternativas = res_alt.data or []
-
-        letra_correta = next((a['letra'] for a in alternativas if a['is_correct']), None)
-        alt_marcada = next((a['id_alternativa'] for a in alternativas if a['letra'] == letra_escolhida), None)
-        if not letra_correta:
-            return jsonify({"sucesso": False, "erro": "Questão sem gabarito cadastrado."}), 422
-        if alt_marcada is None:
-            return jsonify({"sucesso": False, "erro": "Alternativa inválida para esta questão."}), 400
-
-        foi_correta = (letra_escolhida == letra_correta)
-
-        res_q = safe_execute(
-            supabase.table("questoes").select("comentario_gabarito")
-            .eq("id_questao", id_questao).single()
-        )
-        comentario = (
-            (res_q.data.get('comentario_gabarito') or "Sem comentário.")
-            if res_q.data else "Sem comentário."
-        )
-
-        safe_execute(supabase.table("historico_respostas").insert({
-            "id_usuario": current_user.id,
-            "id_questao": id_questao,
-            "is_correct": foi_correta,
-            "id_alternativa_marcada": alt_marcada
-        }))
-
-        resolvidas_topico = (progresso.get('questoes_resolvidas_neste_topico') or 0) + 1
-        meta_dinamica = progresso.get('meta_dinamica') or 10
-
-        res_topico_stats = safe_execute(
-            supabase.table("editais_topicos")
-            .select("questoes_resolvidas, questoes_acertadas")
-            .eq("id_edital_topico", id_top_atual).single()
-        )
-        q_res_t = (res_topico_stats.data.get('questoes_resolvidas') or 0) + 1
-        q_ac_t = (res_topico_stats.data.get('questoes_acertadas') or 0) + (1 if foi_correta else 0)
-        safe_execute(
-            supabase.table("editais_topicos").update({
-                "questoes_resolvidas": q_res_t,
-                "questoes_acertadas": q_ac_t
-            }).eq("id_edital_topico", id_top_atual)
-        )
-
-        res_mat_stats = safe_execute(
-            supabase.table("editais_materias")
-            .select("questoes_resolvidas, questoes_acertadas")
-            .eq("id_edital_materia", id_mat_atual).single()
-        )
-        q_res_m = (res_mat_stats.data.get('questoes_resolvidas') or 0) + 1
-        q_ac_m = (res_mat_stats.data.get('questoes_acertadas') or 0) + (1 if foi_correta else 0)
-        safe_execute(
-            supabase.table("editais_materias").update({
-                "questoes_resolvidas": q_res_m,
-                "questoes_acertadas": q_ac_m
-            }).eq("id_edital_materia", id_mat_atual)
-        )
-
-        ciclo_avancou = False
-        msg_avanco = ""
-
-        if resolvidas_topico >= meta_dinamica:
-            ciclo_avancou, msg_avanco, _ = _avancar_ciclo_edital(id_edital)
-        else:
-            safe_execute(supabase.table("editais_progresso").update({
-                "questoes_resolvidas_neste_topico": resolvidas_topico
-            }).eq("id_edital", id_edital))
-
-        return jsonify({
-            "sucesso": True,
-            "correta": foi_correta,
-            "letra_correta": letra_correta,
-            "comentario": comentario,
-            "ciclo_avancou": ciclo_avancou,
-            "msg_avanco": msg_avanco
-        })
-
     except Exception as e:
         print(f"❌ Erro ao responder ciclo: {e}")
-        return jsonify({"sucesso": False, "erro": "Erro interno ao processar resposta."}), 500
+        return _erro_json(
+            "Erro interno ao processar resposta.", 500
+        )
+
+    proxima_url = None
+    sessao_concluida = False
+    try:
+        id_edital = int(dados.get('id_edital'))
+        id_questao = int(resultado.get('id_questao') or dados.get('id_questao'))
+    except (TypeError, ValueError):
+        id_edital = 0
+        id_questao = 0
+
+    if id_edital > 0 and id_questao > 0:
+        sessao_estudo = _carregar_sessao_estudo(id_edital)
+        if sessao_estudo:
+            itens = sessao_estudo['itens']
+            if (
+                posicao_enviada is not None
+                and posicao_enviada < len(itens)
+                and itens[posicao_enviada][0] == id_questao
+            ):
+                indice = posicao_enviada
+            else:
+                indice = next(
+                    (
+                        posicao
+                        for posicao, (questao, _) in enumerate(itens)
+                        if questao == id_questao
+                    ),
+                    None,
+                )
+            if indice is not None:
+                proxima = indice + 1
+                proxima = min(proxima, len(itens))
+                proxima_url = _url_estudo(id_edital, proxima)
+                sessao_concluida = proxima >= len(itens)
+                sessao_estudo['posicao'] = proxima
+                session[_chave_sessao_estudo(id_edital)] = sessao_estudo
+
+    corpo = {"sucesso": True, **resultado}
+    corpo["proxima_url"] = proxima_url
+    corpo["sessao_concluida"] = sessao_concluida
+    return jsonify(corpo)
 
 
 @edital_bp.route('/aluno/editais/pular/<int:id_edital>', methods=['POST'])
@@ -676,113 +824,19 @@ def pular_topico_edital(id_edital):
 @aluno_required
 def dashboard_edital(id_edital):
     try:
-        res_edital = safe_execute(
-            supabase.table("editais_ciclo").select("*")
-            .eq("id_edital", id_edital).eq("id_usuario", current_user.id).single()
-        )
-        edital = res_edital.data
-        if not edital:
-            flash("Edital não encontrado.", "danger")
-            return redirect('/aluno/editais')
-
-        res_prog = safe_execute(
-            supabase.table("editais_progresso").select("historico_topicos")
-            .eq("id_edital", id_edital).single()
-        )
-        historico_topicos = (res_prog.data.get('historico_topicos') or []) if res_prog.data else []
-
-        res_materias = safe_execute(
-            supabase.table("editais_materias")
-            .select("*, materias(nome_materia), editais_topicos(*, topicos(nome_topico))")
-            .eq("id_edital", id_edital)
-            .order("ordem")
-        )
-        materias_raw = res_materias.data or []
-
-        total_resolvidas = 0
-        total_acertos = 0
-        pontos_atencao = []
-        topicos_prioridade = []
-
-        for m in materias_raw:
-            m['nome'] = m['materias']['nome_materia']
-
-            q_res_m = m.get('questoes_resolvidas') or 0
-            q_ac_m = m.get('questoes_acertadas') or 0
-
-            m['taxa_acerto'] = round((q_ac_m / q_res_m) * 100) if q_res_m > 0 else 0
-
-            taxa_m = q_ac_m / q_res_m if q_res_m > 0 else 0
-            if taxa_m <= 0.4:
-                m['peso_materia'] = PESO_MATERIA_MUITO_RUIM
-                m['nivel'] = 'muito_ruim'
-            elif taxa_m <= 0.6:
-                m['peso_materia'] = PESO_MATERIA_RUIM
-                m['nivel'] = 'ruim'
-            elif taxa_m <= 0.8:
-                m['peso_materia'] = PESO_MATERIA_REGULAR
-                m['nivel'] = 'regular'
-            else:
-                m['peso_materia'] = PESO_MATERIA_BOM
-                m['nivel'] = 'bom'
-
-            total_resolvidas += q_res_m
-            total_acertos += q_ac_m
-
-            for t in m.get('editais_topicos', []):
-                t['nome'] = t['topicos']['nome_topico']
-
-                q_res_t = t.get('questoes_resolvidas') or 0
-                q_ac_t = t.get('questoes_acertadas') or 0
-
-                t['taxa_acerto'] = round((q_ac_t / q_res_t) * 100) if q_res_t > 0 else 0
-
-                t['peso_adaptativo'] = round(_calcular_peso_topico(
-                    t['id_edital_topico'], historico_topicos
-                ), 1)
-                t['meta_dinamica'] = _calcular_meta_dinamica(t['id_edital_topico'])
-
-                if t['peso_adaptativo'] >= 80:
-                    t['nivel_prioridade'] = 'alta'
-                    t['badge_cor'] = 'danger'
-                elif t['peso_adaptativo'] >= 50:
-                    t['nivel_prioridade'] = 'media'
-                    t['badge_cor'] = 'warning'
-                else:
-                    t['nivel_prioridade'] = 'baixa'
-                    t['badge_cor'] = 'success'
-
-                topicos_prioridade.append(t)
-
-                if q_res_t >= 3 and t['taxa_acerto'] < 60:
-                    pontos_atencao.append({
-                        'materia': m['nome'],
-                        'topico': t['nome'],
-                        'taxa': t['taxa_acerto'],
-                        'resolvidas': q_res_t,
-                        'id_materia': m['id_materia'],
-                        'id_topico': t['id_topico'],
-                        'peso_adaptativo': t['peso_adaptativo'],
-                        'meta_dinamica': t['meta_dinamica']
-                    })
-
-        pontos_atencao = sorted(pontos_atencao, key=lambda x: x['taxa'])
-        topicos_prioridade = sorted(topicos_prioridade, key=lambda x: x['peso_adaptativo'], reverse=True)
-
-        desempenho_geral = round((total_acertos / total_resolvidas) * 100) if total_resolvidas > 0 else 0
-
-        return render_template('editais/dashboard.html',
-                               edital=edital,
-                               materias=materias_raw,
-                               total_resolvidas=total_resolvidas,
-                               desempenho_geral=desempenho_geral,
-                               pontos_atencao=pontos_atencao,
-                               topicos_prioridade=topicos_prioridade)
-
+        dados = edital_service.obter_dashboard(id_edital, current_user.id)
+    except edital_service.EditalNaoEncontrado as exc:
+        flash(str(exc), "warning")
+        return redirect('/aluno/editais')
+    except MigracaoEditalPendente as exc:
+        flash(str(exc), "warning")
+        return redirect('/aluno/editais')
     except Exception as e:
         print(f"❌ Erro ao carregar dashboard do edital: {e}")
         flash("Erro ao carregar o relatório de desempenho.", "danger")
         return redirect('/aluno/editais')
+
+    return render_template('editais/dashboard.html', **dados)
 
 
 @edital_bp.route('/aluno/editais/excluir/<id_edital>', methods=['POST'])

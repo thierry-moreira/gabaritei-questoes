@@ -426,6 +426,322 @@
     color: #fff;
 }
 
+/* ===== Fase 4: sessão de estudo e dashboard adaptativos ===== */
+
+.edital-sessao-header {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color) !important;
+}
+
+.edital-sessao-lado {
+    min-width: 220px;
+}
+
+.edital-sessao-progresso {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border-color);
+}
+
+.edital-sessao-progresso .progress-bar {
+    background: linear-gradient(90deg, #6366f1, #22c55e);
+    border-radius: 999px;
+}
+
+.edital-sessao-contexto {
+    color: var(--texto-secundario);
+}
+
+.edital-sessao-resumo {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+}
+
+.edital-sessao-resumo-icone {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 20px;
+    font-size: 1.75rem;
+    color: #fff;
+    background: linear-gradient(135deg, #6366f1, #22c55e);
+    box-shadow: 0 12px 26px rgba(99, 102, 241, 0.28);
+}
+
+.edital-badge-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 700;
+    font-size: 0.72rem;
+    border-radius: 999px;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid transparent;
+}
+
+.edital-badge-dominado {
+    color: #15803d;
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.3);
+}
+
+.edital-badge-esgotado {
+    color: #0369a1;
+    background: rgba(14, 165, 233, 0.12);
+    border-color: rgba(14, 165, 233, 0.3);
+}
+
+.edital-badge-estudo {
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.32);
+}
+
+.edital-badge-neutro {
+    color: var(--texto-secundario);
+    background: rgba(var(--bs-body-bg-rgb), 0.4);
+    border-color: var(--border-color);
+}
+
+.edital-badge-foco {
+    color: var(--edital-accent);
+    background: var(--edital-accent-soft);
+    border-color: var(--edital-accent);
+}
+
+.edital-badge-prioridade-alta {
+    color: #b91c1c;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.28);
+}
+
+.edital-badge-prioridade-media {
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.edital-badge-prioridade-baixa {
+    color: #15803d;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.26);
+}
+
+.papel-prioridade {
+    color: #dc2626;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.26);
+}
+
+.papel-revisao {
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.papel-cobertura {
+    color: #0369a1;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(14, 165, 233, 0.28);
+}
+
+.edital-metrica {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 1rem 1.1rem;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+}
+
+.edital-metrica-icone {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    font-size: 1.05rem;
+    margin-bottom: 0.7rem;
+}
+
+.edital-metrica-azul {
+    color: #2563eb;
+    background: rgba(37, 99, 235, 0.12);
+}
+
+.edital-metrica-verde {
+    color: #16a34a;
+    background: rgba(22, 163, 74, 0.12);
+}
+
+.edital-metrica-violeta {
+    color: #7c3aed;
+    background: rgba(124, 58, 237, 0.12);
+}
+
+.edital-metrica-laranja {
+    color: #ea580c;
+    background: rgba(234, 88, 12, 0.12);
+}
+
+.edital-metrica-rotulo {
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--texto-secundario);
+    margin-bottom: 0.2rem;
+}
+
+.edital-metrica-valor {
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: var(--texto-principal);
+    margin-bottom: 0.15rem;
+    line-height: 1.1;
+}
+
+.edital-metrica-valor-texto {
+    font-size: 1.1rem;
+}
+
+.edital-metrica-dica {
+    font-size: 0.74rem;
+    color: var(--texto-secundario);
+    margin-bottom: 0;
+}
+
+.edital-alerta {
+    background: var(--card-bg);
+    border: 1px solid rgba(239, 68, 68, 0.22) !important;
+}
+
+.edital-atencao-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: rgba(var(--bs-body-bg-rgb), 0.25);
+}
+
+.edital-ranking-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+}
+
+.edital-ranking-numero {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--edital-accent);
+    background: var(--edital-accent-soft);
+}
+
+.edital-painel-accordion {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color) !important;
+}
+
+.edital-painel-accordion .accordion-item,
+.edital-painel-accordion .accordion-button {
+    background: var(--card-bg);
+    color: var(--texto-principal);
+}
+
+.edital-painel-accordion .accordion-button:not(.collapsed) {
+    background: rgba(var(--bs-body-bg-rgb), 0.3);
+    color: var(--texto-principal);
+    box-shadow: none;
+}
+
+.edital-progresso-fino {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border-color);
+}
+
+.edital-progresso-fino .progress-bar {
+    border-radius: 999px;
+}
+
+.edital-topico-linha {
+    background: transparent;
+    color: var(--texto-principal);
+    border-color: var(--border-color);
+}
+
+.edital-tabela {
+    color: var(--texto-principal);
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--texto-principal);
+}
+
+.edital-tabela thead th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--texto-secundario);
+    border-bottom-color: var(--border-color);
+}
+
+.edital-tabela tbody td {
+    border-bottom-color: var(--border-color);
+}
+
+[data-bs-theme="dark"] .edital-metrica {
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+[data-bs-theme="dark"] .edital-badge-dominado {
+    color: #86efac;
+}
+
+[data-bs-theme="dark"] .edital-badge-esgotado {
+    color: #7dd3fc;
+}
+
+[data-bs-theme="dark"] .edital-badge-estudo {
+    color: #fcd34d;
+}
+
+[data-bs-theme="dark"] .edital-badge-prioridade-alta {
+    color: #fca5a5;
+}
+
+[data-bs-theme="dark"] .edital-badge-prioridade-media {
+    color: #fcd34d;
+}
+
+[data-bs-theme="dark"] .edital-badge-prioridade-baixa {
+    color: #86efac;
+}
+
+[data-bs-theme="dark"] .papel-prioridade {
+    color: #fca5a5;
+}
+
+[data-bs-theme="dark"] .papel-revisao {
+    color: #fcd34d;
+}
+
+[data-bs-theme="dark"] .papel-cobertura {
+    color: #7dd3fc;
+}
+
 @media (max-width: 576px) {
     .wizard-card {
         padding: 1.25rem;

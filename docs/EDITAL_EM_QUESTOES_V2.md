@@ -186,3 +186,42 @@ funcional aprovado continua sendo a referência de produto.
   443 testes, todos passando.
 - A Fase 3 pressupõe as migrations da Fase 1 aplicadas. O app continua sem
   aplicá-las no deploy.
+
+## Fase 4 — UI de estudo e dashboard adaptativos
+
+- A tela de estudo monta uma sessão mista pelo serviço da Fase 2 e aceita foco
+  por matéria/tópico, tamanho (1..100), `nova` e posição (`pos`). A fila no
+  cookie assinado do Flask contém apenas IDs de questões e papéis; enunciados,
+  alternativas e comentários são recarregados do banco a cada acesso.
+- A posse do edital é validada em toda requisição de estudo, inclusive em
+  sessões vazias ou concluídas. O repositório também exige questão publicada
+  e vínculo de matéria e tópico com o edital. Questões removidas ou fora do
+  escopo são ignoradas; não se confia em conteúdo guardado no cookie.
+- A leitura da questão seleciona somente campos de exibição, sem buscar o
+  gabarito ou o comentário do professor. A consulta de alternativas também
+  não lê `is_correct`. O serviço resolve a letra marcada para o ID da
+  alternativa no servidor e registra a resposta pela RPC transacional e
+  idempotente da Fase 1, com `request_id` e tempo de resposta. A rota recebe
+  a posição e confere sua correspondência com a questão na fila antes de
+  avançar; devolve o feedback e a URL da próxima questão.
+- A resposta mantém `@aluno_required`, CSRF global e checagem explícita de
+  posse/escopo antes da escrita. O dashboard é somente leitura: combina
+  `obter_painel` e `calcular_plano_ciclo`, exibe ranking, cotas por matéria,
+  importância, cobertura real, desempenho e pontos de atenção (mínimo de 3
+  tentativas e taxa abaixo de 60%).
+- A UI diferencia `dominado`, `banco_esgotado`, `sem_questoes` e ausência de
+  tentativas; informa banca-alvo e data da prova e oferece foco em matéria ou
+  tópico. Se o foco não tiver questões, o serviço usa o edital inteiro e a
+  tela sinaliza o fallback. A lista também apresenta os estados ativo,
+  pausado, concluído e arquivado.
+- O endpoint legado de pular tópico e seus helpers são preservados, mas não
+  são mais usados pela nova tela; a sessão nova não lê nem grava
+  `editais_progresso`. Nenhuma migration foi criada ou aplicada nesta fase.
+- Testes da fase: `tests/edital/test_repo_fase4.py`,
+  `tests/edital/test_service_fase4.py`, `tests/edital/test_rotas_fase4.py` e
+  adaptação de `tests/edital/test_hotfix.py`. A suíte completa após a fase tem
+  480 testes, todos passando.
+- A Fase 4 depende das migrations da Fase 1 aplicadas para as RPCs de pool,
+  desempenho, cotas e registro de resposta. O app não aplica migrations no
+  deploy; com RPCs ausentes, a rota responde com o aviso/erro de migration
+  pendente, sem gravar respostas por chamadas separadas.

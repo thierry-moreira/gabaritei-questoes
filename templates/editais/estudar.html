@@ -4,55 +4,96 @@
 {% import 'components/question_atoms.html' as atoms with context %}
 {% import 'components/edital_components.html' as edital_comp %}
 {% import 'components/question_header.html' as qh with context %}
+{% import 'macros/ui_components.html' as ui %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_questoes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_editais.css') }}">
 
-<div class="container mt-4">
-    
-    {# HEADER DE ESTUDO (Componentizado) #}
-    {{ edital_comp.render_study_header(materia, topico, feitas, meta) }}
+<div class="container py-4">
+    {{ edital_comp.render_session_header(edital, sessao, posicao, total, papel, questao, nova_url=nova_url) }}
 
-    {% if questao %}
+    {% if concluida %}
+        <div class="card border-0 shadow-sm rounded-4 edital-sessao-resumo">
+            <div class="card-body p-5 text-center">
+                <div class="edital-sessao-resumo-icone mb-3">
+                    <i class="bi bi-flag-fill"></i>
+                </div>
+                <h3 class="fw-bold mb-2">Sessão concluída</h3>
+                <p class="text-muted mb-4">
+                    Você percorreu as {{ total }} questões planejadas para este ciclo.
+                    O próximo ciclo já considera o que você acertou, errou e ainda não viu.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                    <span class="badge papel-prioridade">{{ sessao.papeis.prioridade }} prioridade</span>
+                    <span class="badge papel-revisao">{{ sessao.papeis.revisao }} revisão</span>
+                    <span class="badge papel-cobertura">{{ sessao.papeis.cobertura }} cobertura</span>
+                </div>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{{ nova_url or url_for('edital.estudar_edital', id_edital=id_edital, nova=1) }}"
+                       class="btn btn-premium px-4 py-2">
+                        <i class="bi bi-arrow-repeat me-1"></i> Montar novo ciclo
+                    </a>
+                    <a href="{{ url_for('edital.dashboard_edital', id_edital=id_edital) }}"
+                       class="btn btn-outline-secondary px-4 py-2">
+                        <i class="bi bi-pie-chart-fill me-1"></i> Ver raio-x
+                    </a>
+                </div>
+            </div>
+        </div>
+    {% elif sem_questoes %}
+        {{ ui.render_empty_state(
+            icon='inboxes',
+            title='Nenhuma questão disponível',
+            description='Este edital não tem questões publicadas no banco ou todos os assuntos selecionados estão sem questões. Confira o raio-x e ajuste o edital se precisar.',
+            btn_text='Ver raio-x do edital',
+            btn_target=url_for('edital.dashboard_edital', id_edital=id_edital)
+        ) }}
+    {% elif questao %}
         <div class="card shadow-sm border-0 mb-4 rounded-4" id="card-questao-{{ questao.id_questao }}">
             <div class="card-body p-4">
-                
                 <div class="mb-3 pb-1 border-bottom w-100" style="min-width: 0;">
                     {{ qh.render_question_header(questao, ids_acertos=[], ids_erros=[], mode='estudo', link_numero=False) }}
                 </div>
 
-                    {# TEXTO DE APOIO (Componentizado) #}
-                    {{ atoms.render_support_text(questao.id_questao, questao.texto_base, questao.titulo_referencia, start_expanded=True) }}
+                {# TEXTO DE APOIO (Componentizado) #}
+                {{ atoms.render_support_text(questao.id_questao, questao.texto_base, questao.titulo_referencia, start_expanded=True) }}
 
-                <div class="enunciado-texto fs-5 mb-4 text-dark" style="line-height: 1.6; white-space: pre-wrap;">
+                <div class="enunciado-texto fs-5 mb-4" style="line-height: 1.6; white-space: pre-wrap;">
                     {{ questao.enunciado | safe }}
                 </div>
 
-                    {# IMAGEM DA QUESTÃO (Componentizado) #}
-                    {{ atoms.render_question_image(questao.url_imagem) }}
+                {# IMAGEM DA QUESTÃO (Componentizado) #}
+                {{ atoms.render_question_image(questao.url_imagem) }}
 
-                <form class="form-resposta" id="formQuestao" data-id-edital="{{ id_edital }}" data-csrf-token="{{ csrf_token() }}">
+                <form class="form-resposta" id="formQuestao"
+                      data-id-edital="{{ id_edital }}"
+                      data-csrf-token="{{ csrf_token() }}"
+                      data-posicao="{{ posicao }}"
+                      data-proxima-url="{{ proxima_url }}">
                     <input type="hidden" name="id_questao" value="{{ questao.id_questao }}">
                     {# GRUPO DE ALTERNATIVAS (Componentizado) #}
                     {{ atoms.render_alternatives_group(questao.id_questao, questao.alternativas_questao, input_name='res', mode='estudo') }}
-                    
-                    <div class="mt-4 d-flex justify-content-between align-items-center">
-                         <div class="d-flex gap-2">
-                             <button type="button" class="btn-premium-outline py-2 px-3" data-bs-toggle="collapse" data-bs-target="#comentarios-{{ questao.id_questao }}" style="font-size: 0.85rem; border: 1.5px solid var(--border-color); border-radius: 12px; background: var(--card-bg);">
-                                <i class="bi bi-chat-text"></i> Comentários <span class="badge bg-secondary ms-1">0</span>
+
+                    <div class="mt-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn-premium-outline py-2 px-3"
+                                    data-bs-toggle="collapse" data-bs-target="#comentarios-{{ questao.id_questao }}"
+                                    style="font-size: 0.85rem; border: 1.5px solid var(--border-color); border-radius: 12px; background: var(--card-bg);">
+                                <i class="bi bi-chat-text"></i> Comentários
                             </button>
 
-                            <button class="btn-ai-premium" 
+                            <button type="button" class="btn-ai-premium"
                                     onclick="chamarIA(this)"
                                     data-id="{{ questao.id_questao }}"
                                     data-materia="{{ questao.id_materia }}"
                                     data-enunciado="{{ questao.enunciado | striptags }}"
-                                    data-texto="{{ questao.conteudo_texto if questao.conteudo_texto else '' }}">
-                                <i class="bi bi-robot"></i> IA Explica 
+                                    data-texto="{{ questao.texto_base or '' }}">
+                                <i class="bi bi-robot"></i> IA Explica
                             </button>
                         </div>
 
                         <button type="button" class="btn btn-premium px-5 py-2 shadow-lg" id="btnResponder">
-                            <i class="bi bi-check2-circle me-1"></i> Responder e Avançar
+                            <i class="bi bi-check2-circle me-1"></i> Responder
                         </button>
                     </div>
 
@@ -64,36 +105,33 @@
 
                     <div id="feedback-resposta" class="mt-4 p-4 rounded-4 d-none border shadow-sm">
                         <h5 id="feedback-titulo" class="fw-bold mb-3"></h5>
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-dark fw-bold flex-grow-1 py-2 shadow" id="btnProximaQuestao">
-                                <i class="bi bi-arrow-right-circle me-1"></i> Próxima Questão do Ciclo
-                            </button>
-                            <button type="button" class="btn btn-outline-danger px-4" data-bs-toggle="modal" data-bs-target="#modalFeedback" onclick="prepararFeedback('{{ questao.id_questao }}')">
+                        <p id="feedback-comentario" class="text-muted small mb-2 d-none"></p>
+                        <p id="feedback-desempenho" class="small fw-semibold mb-0 d-none"></p>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <a href="{{ proxima_url }}" id="btnProximaQuestao"
+                               class="btn btn-dark fw-bold flex-grow-1 py-2 shadow">
+                                <i class="bi bi-arrow-right-circle me-1"></i> Próxima questão
+                            </a>
+                            <button type="button" class="btn btn-outline-danger px-4"
+                                    data-bs-toggle="modal" data-bs-target="#modalFeedback"
+                                    onclick="prepararFeedback('{{ questao.id_questao }}')">
                                 <i class="bi bi-flag"></i> Reportar
                             </button>
                         </div>
                     </div>
                 </form>
-
             </div>
-        </div>
-    {% else %}
-        <div class="alert alert-warning shadow-sm border-0 p-5 rounded-4 text-center">
-            <i class="bi bi-emoji-frown display-4 mb-3 d-block"></i>
-            <h4 class="fw-bold">Poxa, acabaram as questões!</h4>
-            <p>Não encontramos mais questões inéditas no banco para o tópico <b>{{ topico }}</b>.</p>
-            
-            <form method="POST" action="/aluno/editais/pular/{{ id_edital }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-dark mt-3 fw-bold px-4 py-2">
-                    <i class="bi bi-skip-forward-fill me-2"></i> Pular para o próximo Assunto
-                </button>
-            </form>
         </div>
     {% endif %}
 
     <div class="text-center mt-4 mb-5">
-        <a href="/aluno/editais" class="btn btn-outline-secondary fw-bold"><i class="bi bi-arrow-left"></i> Voltar ao Painel de Editais</a>
+        <a href="{{ url_for('edital.dashboard_edital', id_edital=id_edital) }}"
+           class="btn btn-outline-secondary fw-bold">
+            <i class="bi bi-pie-chart-fill me-1"></i> Raio-x do edital
+        </a>
+        <a href="/aluno/editais" class="btn btn-link text-muted">
+            Voltar ao painel de editais
+        </a>
     </div>
 </div>
 

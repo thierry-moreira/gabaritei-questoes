@@ -24,6 +24,10 @@ class EditalNaoEncontrado(RuntimeError):
     """O edital não existe ou não pertence ao aluno."""
 
 
+class QuestaoNaoEncontrada(RuntimeError):
+    """A questão não existe, não está publicada ou não pertence ao edital."""
+
+
 class DadosEditalInvalidos(ValueError):
     """Parâmetro inválido para uma operação do edital."""
 
@@ -132,11 +136,44 @@ def _normalizar_data_prova(valor: Any) -> str | None:
     return data.isoformat()
 
 
+def _normalizar_letra(valor: Any) -> str:
+    if valor is None:
+        raise DadosEditalInvalidos("alternativa inválida")
+    texto = str(valor).strip().upper()
+    if len(texto) != 1 or not texto.isalpha():
+        raise DadosEditalInvalidos("alternativa inválida")
+    return texto
+
+
 def _carregar_edital(repo, id_edital: int, id_usuario: int) -> dict:
     edital = repo.obter_edital(id_edital, id_usuario)
     if not edital:
         raise EditalNaoEncontrado("Edital não encontrado ou sem permissão.")
     return dict(edital)
+
+
+def validar_posse_edital(
+    id_edital: Any, id_usuario: Any, *, repo=None
+) -> dict:
+    """Valida o acesso ao edital mesmo quando a sessão está concluída/vazia."""
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    return _carregar_edital(_repo(repo), id_edital, id_usuario)
+
+
+def _nome_banca_alvo(repo, id_banca: Any) -> str | None:
+    identificador = _inteiro(id_banca)
+    if identificador <= 0:
+        return None
+    for banca in _lista(repo.listar_bancas()):
+        if not isinstance(banca, Mapping):
+            continue
+        if _inteiro(banca.get("id_banca")) != identificador:
+            continue
+        nome = str(banca.get("nome_banca") or "").strip()
+        if nome:
+            return nome
+    return None
 
 
 def _indexar(itens: Any, chave: str) -> dict:
@@ -380,14 +417,17 @@ def obter_painel(
     else:
         geral["dias_sem_estudar"] = max(0, (_agora(agora) - ultima).days)
 
+    banca_alvo_id = incidencia.get("banca_alvo_id") or edital.get(
+        "banca_alvo_id"
+    )
     return {
         "edital": edital,
         "geral": geral,
         "materias": materias,
         "topicos": topicos,
         "ranking": _ranking_topicos(topicos),
-        "banca_alvo_id": incidencia.get("banca_alvo_id")
-        or edital.get("banca_alvo_id"),
+        "banca_alvo_id": banca_alvo_id,
+        "banca_nome": _nome_banca_alvo(repo, banca_alvo_id),
     }
 
 
@@ -516,7 +556,7 @@ def montar_sessao(
     foco = _normalizar_foco(foco)
     repo = _repo(repo)
 
-    _carregar_edital(repo, id_edital, id_usuario)
+    edital = _carregar_edital(repo, id_edital, id_usuario)
 
     excluir = _lista(excluir)
     limite = (
@@ -565,6 +605,7 @@ def montar_sessao(
 
     papeis = ("prioridade", "revisao", "cobertura")
     return {
+        "edital": edital,
         "itens": itens,
         "tamanho_solicitado": tamanho,
         "tamanho": len(itens),
@@ -611,6 +652,172 @@ def registrar_resposta(
     if not isinstance(dados, Mapping):
         raise RuntimeError("A RPC de resposta devolveu um formato inválido.")
     return dict(dados)
+
+
+def obter_questao_estudo(
+    id_edital: Any,
+    id_usuario: Any,
+    id_questao: Any,
+    *,
+    repo=None,
+) -> dict:
+    """Carrega a questão da sessão já validada contra o escopo do edital.
+
+    O retorno tem apenas dados exibíveis: o gabarito nunca é incluído. Se a
+    questão foi removida, despublicada ou não pertence ao edital, levanta
+    `QuestaoNaoEncontrada` para a rota pular o item com segurança.
+    """
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    id_questao = _inteiro_positivo(id_questao, "id da questão")
+    repo = _repo(repo)
+
+    dados = repo.obter_questao_do_edital(id_edital, id_usuario, id_questao)
+    if not isinstance(dados, Mapping):
+        raise QuestaoNaoEncontrada(
+            "Questão indisponível para este edital."
+        )
+
+    questao = _dicionario(dados.get("questao"))
+    alternativas = [
+        dict(item)
+        for item in _lista(dados.get("alternativas"))
+        if isinstance(item, Mapping)
+    ]
+    if not questao or not alternativas:
+        raise QuestaoNaoEncontrada(
+            "Questão indisponível para este edital."
+        )
+
+    questao["alternativas_questao"] = alternativas
+    return {"questao": questao, "alternativas": alternativas}
+
+
+def responder_questao(
+    id_edital: Any,
+    id_usuario: Any,
+    id_questao: Any,
+    *,
+    letra: Any = None,
+    id_alternativa: Any = None,
+    request_id: Any = None,
+    tempo_resposta_ms: Any = None,
+    repo=None,
+) -> dict:
+    """Resolve a alternativa marcada e grava a resposta de forma idempotente.
+
+    A UI envia a letra (contrato do componente compartilhado de alternativas),
+    mas a RPC exige o id da alternativa. O servidor resolve a letra no mesmo
+    escopo do edital, sem confiar no payload para escolher a questão.
+    """
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    id_questao = _inteiro_positivo(id_questao, "id da questão")
+    repo = _repo(repo)
+
+    dados = obter_questao_estudo(
+        id_edital, id_usuario, id_questao, repo=repo
+    )
+    alternativas = _lista(dados.get("alternativas"))
+
+    alvo = None
+    if id_alternativa not in (None, ""):
+        escolhido = _inteiro_positivo(
+            id_alternativa, "id da alternativa"
+        )
+        alvo = next(
+            (
+                alternativa
+                for alternativa in alternativas
+                if _inteiro(alternativa.get("id_alternativa")) == escolhido
+            ),
+            None,
+        )
+    elif letra not in (None, ""):
+        normalizada = _normalizar_letra(letra)
+        alvo = next(
+            (
+                alternativa
+                for alternativa in alternativas
+                if str(alternativa.get("letra") or "").strip().upper()
+                == normalizada
+            ),
+            None,
+        )
+    else:
+        raise DadosEditalInvalidos("selecione uma alternativa")
+
+    if alvo is None:
+        raise DadosEditalInvalidos("alternativa inválida para esta questão")
+
+    return registrar_resposta(
+        id_edital,
+        id_usuario,
+        id_questao,
+        alvo.get("id_alternativa"),
+        request_id=request_id,
+        tempo_resposta_ms=tempo_resposta_ms,
+        repo=repo,
+    )
+
+
+def obter_dashboard(
+    id_edital: Any,
+    id_usuario: Any,
+    *,
+    repo=None,
+    agora: Any = None,
+    total_vagas: Any = cfg.TAMANHO_CICLO_PADRAO,
+) -> dict:
+    """Reúne painel, plano do ciclo e pontos de atenção do dashboard.
+
+    O painel já traz a leitura pedagógica (cobertura, domínio e banco
+    esgotado); o plano usa a RPC de cotas e o mesmo motor da Fase 2. Nada é
+    gravado: o dashboard é somente leitura.
+    """
+    id_edital = _inteiro_positivo(id_edital, "id do edital")
+    id_usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    repo = _repo(repo)
+
+    painel = obter_painel(
+        id_edital, id_usuario, repo=repo, agora=agora
+    )
+    plano = calcular_plano_ciclo(
+        id_edital,
+        id_usuario,
+        total_vagas=total_vagas,
+        repo=repo,
+    )
+
+    pontos_atencao = []
+    for topico in painel.get("topicos") or []:
+        if not isinstance(topico, Mapping):
+            continue
+        resolvidas = _inteiro(topico.get("resolvidas"))
+        taxa = _numero(topico.get("taxa"))
+        if resolvidas < 3 or taxa >= 60:
+            continue
+        pontos_atencao.append(dict(topico))
+
+    pontos_atencao.sort(
+        key=lambda topico: (
+            _numero(topico.get("taxa")),
+            -_numero(topico.get("prioridade")),
+            str(topico.get("nome_topico") or ""),
+        )
+    )
+
+    return {
+        "edital": painel.get("edital") or {},
+        "geral": painel.get("geral") or {},
+        "materias": painel.get("materias") or [],
+        "topicos": painel.get("topicos") or [],
+        "ranking": painel.get("ranking") or [],
+        "banca_alvo_id": painel.get("banca_alvo_id"),
+        "banca_nome": painel.get("banca_nome"),
+        "plano": plano,
+        "pontos_atencao": pontos_atencao[:8],
+    }
 
 
 def listar_editais(id_usuario: Any, *, repo=None) -> list[dict]:

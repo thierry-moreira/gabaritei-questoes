@@ -70,16 +70,13 @@ class TestHotfixEdital(unittest.TestCase):
         self.assertEqual(meta, 20)
         mock_supabase.rpc.assert_not_called()
 
-    @patch('rotas.edital.safe_execute')
-    def test_responder_rejeita_questao_de_outro_topico(self, mock_execute):
-        from rotas import edital as modulo
+    @patch('rotas.edital.edital_service.responder_questao')
+    def test_responder_rejeita_questao_fora_do_edital(self, mock_responder):
+        from services.edital_service import QuestaoNaoEncontrada
 
-        mock_execute.side_effect = [
-            _resposta({'id_edital': 1}),                       # posse
-            _resposta({'materia_atual_id': 5, 'topico_atual_id': 10}),
-            _resposta({'id_topico': 100}),                     # tópico atual do edital
-            _resposta({'id_topico': 999}),                     # tópico da questão enviada
-        ]
+        mock_responder.side_effect = QuestaoNaoEncontrada(
+            'Questão indisponível para este edital.'
+        )
 
         with patch('flask_login.utils._get_user', return_value=self._usuario_aluno()):
             resposta = self.client.post(
@@ -87,10 +84,10 @@ class TestHotfixEdital(unittest.TestCase):
                 json={'id_edital': 1, 'id_questao': 123, 'alternativa': 'A'},
             )
 
-        self.assertEqual(resposta.status_code, 422)
+        self.assertEqual(resposta.status_code, 404)
         self.assertFalse(resposta.get_json()['sucesso'])
-        # Nenhum INSERT em historico_respostas: a validação veio antes das escritas.
-        self.assertEqual(mock_execute.call_count, 4)
+        # A rota não grava nada por conta própria: a resposta passa pelo serviço.
+        mock_responder.assert_called_once()
 
     @patch('rotas.edital._avancar_ciclo_edital')
     @patch('rotas.edital.safe_execute')

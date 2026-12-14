@@ -28,9 +28,24 @@
     <div class="premium-grid">
         {% if editais %}
             {% for e in editais %}
+                {% set estado_edital = e.status or 'ativo' %}
+                {% set rotulos_estado = {
+                    'ativo': 'Ativo',
+                    'pausado': 'Pausado',
+                    'concluido': 'Concluído',
+                    'arquivado': 'Arquivado'
+                } %}
+                {% set cores_estado = {
+                    'ativo': 'primary',
+                    'pausado': 'warning',
+                    'concluido': 'success',
+                    'arquivado': 'secondary'
+                } %}
                 {% call ui.render_card_base(
                     title=e.titulo,
                     meta='Criado em: ' ~ e.criado_em[:10],
+                    badge_text=rotulos_estado.get(estado_edital, estado_edital|capitalize),
+                    badge_class=cores_estado.get(estado_edital, 'primary'),
                     delay=loop.index0
                 ) %}
                     <div class="premium-tool-group">

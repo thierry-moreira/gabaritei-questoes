@@ -285,6 +285,112 @@ def listar_materias_topicos(
     return getattr(resposta, "data", None) or []
 
 
+def listar_alternativas(
+    id_questao: int, *, cliente=None, executar=None
+) -> list[dict]:
+    """Alternativas exibíveis de uma questão, sem o gabarito.
+
+    `is_correct` nunca sai do banco por aqui: a correção é decidida pela RPC
+    transacional no momento da resposta. Assim o HTML da sessão de estudo não
+    carrega o gabarito nem por acidente.
+    """
+    questao = _inteiro_positivo(id_questao, "id da questão")
+    cliente, executar = _deps(cliente, executar)
+    resposta = _executar(
+        cliente.table("alternativas_questao")
+        .select("id_alternativa, letra, texto_alternativa")
+        .eq("id_questao", questao)
+        .order("letra"),
+        executar,
+    )
+    linhas = getattr(resposta, "data", None) or []
+    alternativas = [
+        dict(item) for item in linhas if isinstance(item, dict)
+    ]
+    alternativas.sort(key=lambda item: str(item.get("letra") or ""))
+    return alternativas
+
+
+def obter_questao_do_edital(
+    id_edital: int, id_usuario: int, id_questao: int, *, cliente=None, executar=None
+) -> dict | None:
+    """Questão publicada que realmente pertence ao escopo do edital.
+
+    A posse do edital é checada antes da questão e, além disso, a matéria e o
+    tópico da questão precisam estar vinculados a esse edital. Devolve `None`
+    quando qualquer elo não existe. O gabarito é removido do retorno; ele só
+    aparece na resposta da RPC após o aluno responder.
+    """
+    edital = _inteiro_positivo(id_edital, "id do edital")
+    usuario = _inteiro_positivo(id_usuario, "id do usuário")
+    questao_id = _inteiro_positivo(id_questao, "id da questão")
+
+    if obter_edital(edital, usuario, cliente=cliente, executar=executar) is None:
+        return None
+
+    cliente, executar = _deps(cliente, executar)
+    resposta = _executar(
+        cliente.table("view_questoes_completa")
+        .select(
+            "id_questao, enunciado, url_imagem, status, texto_base, "
+            "titulo_referencia, id_subtopico, tipo_questao, nome_cargo, "
+            "id_cargo, nome_orgao, id_orgao, nome_materia, id_materia, "
+            "descritivo_nivel, id_nivel, ano, nome_banca, id_banca, "
+            "nome_topico, id_topico"
+        )
+        .eq("id_questao", questao_id)
+        .eq("status", "publicada")
+        .limit(1),
+        executar,
+    )
+    linhas = getattr(resposta, "data", None) or []
+    if not linhas or not isinstance(linhas[0], dict):
+        return None
+
+    questao = dict(linhas[0])
+    # Defense in depth if the view/query layer later starts adding columns.
+    questao.pop("resposta_correta", None)
+    questao.pop("comentario_gabarito", None)
+    id_materia = _inteiro_opcional(questao.get("id_materia"))
+    id_topico = _inteiro_opcional(questao.get("id_topico"))
+    if id_materia is None or id_topico is None:
+        return None
+
+    resposta = _executar(
+        cliente.table("editais_materias")
+        .select("id_edital_materia")
+        .eq("id_edital", edital)
+        .eq("id_materia", id_materia)
+        .limit(1),
+        executar,
+    )
+    linhas = getattr(resposta, "data", None) or []
+    if not linhas or not isinstance(linhas[0], dict):
+        return None
+    id_edital_materia = _inteiro_opcional(linhas[0].get("id_edital_materia"))
+    if id_edital_materia is None:
+        return None
+
+    resposta = _executar(
+        cliente.table("editais_topicos")
+        .select("id_edital_topico")
+        .eq("id_edital_materia", id_edital_materia)
+        .eq("id_topico", id_topico)
+        .limit(1),
+        executar,
+    )
+    linhas = getattr(resposta, "data", None) or []
+    if not linhas or not isinstance(linhas[0], dict):
+        return None
+
+    return {
+        "questao": questao,
+        "alternativas": listar_alternativas(
+            questao_id, cliente=cliente, executar=executar
+        ),
+    }
+
+
 def obter_estrutura_edital(
     id_edital: int, id_usuario: int, *, cliente=None, executar=None
 ) -> dict | None:
