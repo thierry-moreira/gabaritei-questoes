@@ -20,6 +20,28 @@ com `list_migrations` (MCP) ou no dashboard.
 Depois de aplicar uma migration que mexa em RLS/grants, rode os advisors de
 segurança (`get_advisors` tipo `security`) e o teste correspondente.
 
+## Edital em Questões v2 — Fase 1 (pendente de aplicação)
+
+Arquivos:
+
+| Arquivo | Papel |
+|---|---|
+| `edital_v2_fase1_fundacao.sql` | Colunas `id_edital`/`origem`/`request_id` no histórico, pesos manuais, status/banca/data da prova, FKs, unicidade, índices e comentários de colunas legadas. |
+| `edital_v2_fase1_consultas.sql` | RPCs de leitura `fn_edital_desempenho`, `fn_edital_desempenho_subtopicos`, `fn_edital_incidencia` e `fn_edital_cotas_ciclo`. |
+| `edital_v2_fase1_pool_resposta.sql` | RPCs `fn_edital_pool` e `fn_edital_registrar_resposta` (resposta transacional e idempotente). |
+| `test_edital_v2_fase1.sql` | Teste estrutural transacional (termina em `rollback`). |
+| `repositories/edital_repo.py` | Contrato Python das RPCs, com testes em `tests/edital/test_repo_fase1.py`. |
+
+> **Estas migrations ainda NÃO foram aplicadas**, nem em produção nem no
+> ambiente de desenvolvimento. Elas foram validadas apenas por parser de SQL
+> (PostgreSQL/PL/pgSQL); a execução real e o teste estrutural devem ser feitos
+> primeiro em um banco de desenvolvimento. O app não as aplica no deploy.
+
+A ordem de aplicação é a numérica acima. Nada é destrutivo: não há `DROP` de
+coluna/tabela/dado e as colunas legadas foram marcadas como obsoletas apenas
+por `COMMENT`. A Fase 2 só deve trocar as rotas para as RPCs depois que a
+migration estiver aplicada e o teste estrutural passar no ambiente de teste.
+
 > **Nota (2026-11):** a migration `secure_global_writes` removeu
 > `public.eh_app_aluno()` e o requisito do header `x-app-token`. As policies
 > atuais exigem apenas a identidade do dono (`auth.uid() = auth_id` /
