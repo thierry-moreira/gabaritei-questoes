@@ -238,13 +238,11 @@ def _avancar_ciclo_edital(id_edital, marcar_concluido=False):
 
     meta_dinamica = _calcular_meta_dinamica(id_top_prox)
 
-    # Execute RPC separately since it returns a request builder, not a value
-    safe_execute(supabase.rpc("increment", {"row_id": id_top_prox}))
-    
+    # O incremento de `vezes_estudado` é feito abaixo, em uma única escrita.
+    # Não existe RPC `increment` no banco; chamá-la quebrava todo o avanço de ciclo.
     safe_execute(
         supabase.table("editais_topicos").update({
             "ultimo_estudado_em": datetime.now(timezone.utc).isoformat(),
-            # "vezes_estudado" is updated by the RPC above
         }).eq("id_edital_topico", id_top_prox)
     )
     
@@ -489,6 +487,37 @@ def responder_edital():
         return jsonify({"sucesso": False, "erro": "Edital não encontrado ou sem permissão."}), 403
 
     try:
+        res_prog = safe_execute(
+            supabase.table("editais_progresso").select("*").eq("id_edital", id_edital).single()
+        )
+        progresso = res_prog.data
+        if not progresso or not progresso.get('topico_atual_id'):
+            return jsonify({"sucesso": False, "erro": "Nenhum tópico ativo neste edital."}), 409
+
+        id_mat_atual = progresso['materia_atual_id']
+        id_top_atual = progresso['topico_atual_id']
+
+        # A questão enviada precisa pertencer ao tópico atual do edital. Sem esta
+        # checagem, um payload arbitrário creditava contadores no tópico/matéria
+        # atual mesmo com uma questão de outro assunto (ou de outro edital).
+        res_topico_atual = safe_execute(
+            supabase.table("editais_topicos").select("id_topico")
+            .eq("id_edital_topico", id_top_atual).single()
+        )
+        if not res_topico_atual.data:
+            return jsonify({"sucesso": False, "erro": "Tópico atual não encontrado."}), 409
+
+        res_questao_topico = safe_execute(
+            supabase.table("view_questoes_completa").select("id_topico")
+            .eq("id_questao", id_questao).single()
+        )
+        id_topico_questao = (res_questao_topico.data or {}).get('id_topico')
+        if id_topico_questao != res_topico_atual.data.get('id_topico'):
+            return jsonify({
+                "sucesso": False,
+                "erro": "Esta questão não pertence ao tópico atual do edital."
+            }), 422
+
         query_alt = supabase.table("alternativas_questao").select(
             "id_alternativa, letra, is_correct"
         ).eq("id_questao", id_questao).order("letra")
@@ -497,13 +526,21 @@ def responder_edital():
 
         letra_correta = next((a['letra'] for a in alternativas if a['is_correct']), None)
         alt_marcada = next((a['id_alternativa'] for a in alternativas if a['letra'] == letra_escolhida), None)
+        if not letra_correta:
+            return jsonify({"sucesso": False, "erro": "Questão sem gabarito cadastrado."}), 422
+        if alt_marcada is None:
+            return jsonify({"sucesso": False, "erro": "Alternativa inválida para esta questão."}), 400
+
         foi_correta = (letra_escolhida == letra_correta)
 
         res_q = safe_execute(
             supabase.table("questoes").select("comentario_gabarito")
             .eq("id_questao", id_questao).single()
         )
-        comentario = res_q.data.get('comentario_gabarito') if res_q.data else "Sem comentário."
+        comentario = (
+            (res_q.data.get('comentario_gabarito') or "Sem comentário.")
+            if res_q.data else "Sem comentário."
+        )
 
         safe_execute(supabase.table("historico_respostas").insert({
             "id_usuario": current_user.id,
@@ -512,13 +549,6 @@ def responder_edital():
             "id_alternativa_marcada": alt_marcada
         }))
 
-        res_prog = safe_execute(
-            supabase.table("editais_progresso").select("*").eq("id_edital", id_edital).single()
-        )
-        progresso = res_prog.data
-
-        id_mat_atual = progresso['materia_atual_id']
-        id_top_atual = progresso['topico_atual_id']
         resolvidas_topico = (progresso.get('questoes_resolvidas_neste_topico') or 0) + 1
         meta_dinamica = progresso.get('meta_dinamica') or 10
 
@@ -579,6 +609,14 @@ def responder_edital():
 @aluno_required
 def pular_topico_edital(id_edital):
     try:
+        res_ownership = safe_execute(
+            supabase.table('editais_ciclo').select('id_edital')
+            .eq('id_edital', id_edital).eq('id_usuario', current_user.id).single()
+        )
+        if not res_ownership.data:
+            flash("Edital não encontrado ou sem permissão de acesso.", "warning")
+            return redirect('/aluno/editais')
+
         success = _avancar_ciclo_edital(id_edital, marcar_concluido=True)[0]
 
         if success:
