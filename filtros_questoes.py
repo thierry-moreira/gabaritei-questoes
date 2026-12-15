@@ -3,7 +3,9 @@
 Usado pela tela de Questões (`rotas/questao.py`) e pelo criador de cadernos
 por filtros (`rotas/caderno.py`). A mesma normalização e a mesma consulta
 alimentam a listagem, a contagem em tempo real e a geração em massa — não há
-um segundo conjunto de regras no frontend.
+um segundo conjunto de regras no frontend. O gerador de simulados
+(`rotas/simulado.py`) compartilha a regra das árvores órgão/cargo e
+tópico/subtópico por meio de `aplicar_filtro_hierarquico`.
 
 Todas as funções aceitam `cliente`/`executar` para injeção de dependência nos
 testes (os módulos de rota passam o `supabase` e o `safe_execute` que já
@@ -147,6 +149,47 @@ def normalizar_filtros(fonte):
     return filtros
 
 
+def _ids_para_filtro(valores):
+    """Normaliza IDs da árvore para o filtro `or_` do PostgREST.
+
+    O `or_` recebe uma string crua: só entram IDs positivos dentro do int4,
+    sem duplicatas. Qualquer outro valor é descartado antes de chegar à query.
+    """
+    ids = []
+    for valor in valores or []:
+        normalizado = _id_positivo(valor)
+        if normalizado and normalizado not in ids:
+            ids.append(normalizado)
+    return ids
+
+
+def aplicar_filtro_hierarquico(
+    query, campo_pai, valores_pai, campo_filho, valores_filho
+):
+    """Aplica pai e filho da mesma árvore com OR, não com AND.
+
+    ÓRGÃO/CARGO e TÓPICO/SUBTÓPICO são uma árvore: o usuário pode marcar um
+    nó inteiro e um nó de outro ramo. Com AND, o segundo ramo é descartado:
+    `id_orgao IN (A) AND id_cargo IN (B1)` não encontra o cargo B1, e um
+    tópico sem questões zera a contagem dos demais. O filtro correto é
+    `(id_orgao IN (A) OR id_cargo IN (B1))`.
+    """
+    pais = _ids_para_filtro(valores_pai)
+    filhos = _ids_para_filtro(valores_filho)
+
+    if pais and filhos:
+        lista_pais = ",".join(pais)
+        lista_filhos = ",".join(filhos)
+        return query.or_(
+            f"{campo_pai}.in.({lista_pais}),{campo_filho}.in.({lista_filhos})"
+        )
+    if pais:
+        return query.in_(campo_pai, pais)
+    if filhos:
+        return query.in_(campo_filho, filhos)
+    return query
+
+
 def carregar_catalogos_filtros(*, cliente=None, executar=None):
     """Carrega os catálogos exibidos pelos filtros (Questões e Cadernos)."""
     cliente, executar = _deps(cliente, executar)
@@ -252,20 +295,26 @@ def aplicar_filtros_questoes(
         query = query.eq("id_questao", int(filtros["id_questao"]))
     if filtros.get("id_materia"):
         query = query.in_("id_materia", filtros["id_materia"])
-    if filtros.get("id_topico"):
-        query = query.in_("id_topico", filtros["id_topico"])
-    if filtros.get("id_subtopico"):
-        query = query.in_("id_subtopico", filtros["id_subtopico"])
+    query = aplicar_filtro_hierarquico(
+        query,
+        "id_topico",
+        filtros.get("id_topico"),
+        "id_subtopico",
+        filtros.get("id_subtopico"),
+    )
     if filtros.get("id_banca"):
         query = query.in_("id_banca", filtros["id_banca"])
-    if filtros.get("id_orgao"):
-        query = query.in_("id_orgao", filtros["id_orgao"])
+    query = aplicar_filtro_hierarquico(
+        query,
+        "id_orgao",
+        filtros.get("id_orgao"),
+        "id_cargo",
+        filtros.get("id_cargo"),
+    )
     if filtros.get("ano"):
         query = query.in_("ano", filtros["ano"])
     if filtros.get("id_nivel"):
         query = query.eq("id_nivel", filtros["id_nivel"])
-    if filtros.get("id_cargo"):
-        query = query.in_("id_cargo", filtros["id_cargo"])
     if filtros.get("tipo_questao"):
         query = query.in_("tipo_questao", filtros["tipo_questao"])
     if filtros.get("tag"):

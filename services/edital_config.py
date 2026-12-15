@@ -1,60 +1,60 @@
-"""Parâmetros do motor adaptativo do Edital em Questões v2.
+"""Constantes do Edital em Questões v2.
 
-Todos os números ficam centralizados aqui para que o serviço, os testes e uma
-eventual tela de configuração usem a mesma fonte. As funções puras aceitam
-parâmetros opcionais para sobrescrever estes defaults em testes.
+Nenhum valor pedagógico deve ser espalhado por serviços, SQL ou templates.
 """
 
-# ---------------------------------------------------------------------------
-# Sessão mista (entrega questão a questão)
-# ---------------------------------------------------------------------------
-PROPORCAO_PRIORIDADE = 0.60
-PROPORCAO_REVISAO = 0.20
-PROPORCAO_COBERTURA = 0.20
+# Domínio e decaimento temporal
+PRIOR_ACERTOS = 2.0
+PRIOR_TOTAL = 4.0
+MEIA_VIDA_DIAS = 30.0
 
+# Necessidade
+W_FALTA_DOMINIO = 0.50
+W_COBERTURA = 0.20
+W_RECENCIA = 0.20
+W_ERROS_PENDENTES = 0.10
+N_COBERTURA_MINIMA = 5
+RECENCIA_SATURA_DIAS = 14
+ERROS_SATURA = 5
+PISO_NECESSIDADE = 0.10
+
+# Sessão mista
+FATIA_PRIORIDADE = 0.60
+FATIA_REVISAO = 0.20
+FATIA_COBERTURA = 0.20
+MAX_SEGUIDAS_MESMO_TOPICO = 3
+FORCAR_APOS_DIAS = 21
+DIAS_ERRADA_MIN = 2
+DIAS_ACERTADA_ANTIGA = 30
+MULT_BANCA_ALVO = 2.0
+MIN_QUESTOES_INCIDENCIA = 20
 TAMANHO_SESSAO_PADRAO = 20
 TAMANHO_SESSAO_MINIMO = 1
 TAMANHO_SESSAO_MAXIMO = 100
+LIMITE_POOL = 200
 
-# Mesmo teto da RPC fn_edital_pool.
-LIMITE_POOL_POR_PAPEL = 200
+# Ciclo
+TAMANHO_CICLO_POR_TOPICO = 10
+TAMANHO_CICLO_MIN = 60
+TAMANHO_CICLO_MAX = 600
+COTA_MINIMA_MATERIA = 3
 
-# ---------------------------------------------------------------------------
-# Revisão espaçada
-# ---------------------------------------------------------------------------
-INTERVALO_REVISAO_ERRO_DIAS = 3
-INTERVALO_RETENCAO_ACERTO_DIAS = 7
+# Dashboard
+ALERTA_NOTA_MINIMA_MARGEM_PP = 10.0
+PONTOS_ATENCAO_MIN_RESPOSTAS = 5
+PONTOS_ATENCAO_LIMITE_DOMINIO = 0.60
+BAIXA_CONFIANCA_RESPOSTAS = 20
 
-# ---------------------------------------------------------------------------
-# Incidência, pesos e prioridade
-# ---------------------------------------------------------------------------
-LAPLACE_ALFA = 1.0
-IMPORTANCIA_MAXIMA = 100.0
-BANCA_ALVO_MULTIPLICADOR = 2.0
+# Planejamento por data da prova
+PROVA_COBERTURA_DIAS = 45
+PROVA_REVISAO_FINAL_DIAS = 14
+PROVA_COBERTURA_MIX = (0.40, 0.20, 0.40)
+PROVA_REFORCO_MIX = (0.60, 0.25, 0.15)
+PROVA_REVISAO_FINAL_MIX = (0.35, 0.50, 0.15)
 
-LIMIAR_PRIORIDADE_ALTA = 80.0
-LIMIAR_PRIORIDADE_MEDIA = 50.0
-
-# ---------------------------------------------------------------------------
-# Meta dinâmica por tópico
-# ---------------------------------------------------------------------------
-META_BASE = 10
-META_FATOR_DESEMPENHO = 0.25
-META_MINIMA = 5
-META_MAXIMA = 30
-META_TOPICO_NOVO = 20
-
-# ---------------------------------------------------------------------------
-# Domínio e cobertura
-# ---------------------------------------------------------------------------
-LIMIAR_DOMINIO = 0.80
-MINIMO_RESOLVIDAS_DOMINIO = 10
-COBERTURA_MINIMA_DOMINIO = 80.0
-
-# ---------------------------------------------------------------------------
-# Cotas do ciclo por matéria
-# ---------------------------------------------------------------------------
-TAMANHO_CICLO_PADRAO = 40
-COTA_MINIMA_POR_MATERIA = 1
-FATOR_DESEMPENHO_COTA = 0.50
-FATOR_COBERTURA_COTA = 0.50
+# Cadastro
+MAX_MATERIAS = 60
+MAX_TOPICOS = 400
+MAX_BLOCOS = 30
+MAX_TITULO = 160
+MAX_REQUEST_EXCLUIDOS = 500

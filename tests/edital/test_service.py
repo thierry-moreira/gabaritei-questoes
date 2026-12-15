@@ -1,601 +1,216 @@
-"""Testes dos casos de uso do Edital em Questões v2 (sem banco)."""
-
-import os
 import random
-import sys
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-
-os.environ.setdefault('FLASK_SECRET_KEY', 'teste-edital-fase-2-servico')
+from repositories.edital_repo import MigracaoEditalPendente
 
 from services import edital_service as servico
 
-
-def _repo_fake():
-    repo = MagicMock()
-    repo.obter_edital.return_value = {
-        'id_edital': 10,
-        'id_usuario': 1,
-        'titulo': 'Edital teste',
-        'status': 'ativo',
-        'banca_alvo_id': None,
-    }
-    repo.obter_desempenho.return_value = {}
-    repo.obter_incidencia.return_value = {}
-    repo.obter_cotas_ciclo.return_value = {}
-    repo.buscar_pool.return_value = []
-    repo.registrar_resposta.return_value = {'sucesso': True}
-    repo.listar_editais.return_value = []
-    return repo
+AGORA = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+UUID = "550e8400-e29b-41d4-a716-446655440000"
 
 
-def _desempenho_fixture():
-    return {
-        'geral': {
-            'resolvidas': 2,
-            'acertadas': 1,
-            'total_questoes': 10,
-            'tentativas': 4,
-            'taxa': 50,
-            'percentual_concluido': 20,
-            'tempo_medio_ms': 1000,
-        },
-        'materias': [
-            {
-                'id_edital_materia': 1,
-                'id_materia': 1,
-                'nome_materia': 'Português',
-                'ordem': 1,
-                'peso_manual': 80,
-                'total_questoes': 10,
-                'resolvidas': 2,
-                'acertadas': 1,
-                'taxa': 50,
-                'topicos_total': 1,
-                'topicos_concluidos': 0,
-                'ultima_tentativa_em': '2026-01-08T12:00:00Z',
-            }
-        ],
-        'topicos': [
-            {
-                'id_edital_topico': 1,
-                'id_topico': 1,
-                'id_edital_materia': 1,
-                'id_materia': 1,
-                'nome_topico': 'Crase',
-                'nome_materia': 'Português',
-                'peso_manual': None,
-                'total_questoes': 10,
-                'resolvidas': 2,
-                'acertadas': 1,
-                'tentativas': 4,
-                'taxa': 50,
-                'ultima_tentativa_em': '2026-01-08T12:00:00Z',
-            }
-        ],
-    }
+class RepoFake:
+    def __init__(self):
+        self.edital = {"id_edital": 10, "id_usuario": 1, "titulo": "Edital", "status": "ativo",
+            "numero_ciclo": 1, "tamanho_sessao": 20, "filtros": {"meta_diaria": 30}}
+        self.materias = [{"id_edital_materia": 100, "id_materia": 1, "nome_materia": "Português",
+            "qtd_questoes": 20, "pontos_por_questao": 1, "peso_manual": None, "id_edital_bloco": 5}]
+        self.blocos = [{"id_edital_bloco": 5, "nome": "Bloco I", "peso": 2, "nota_minima_pct": 60}]
+        self.topicos = [self.topico(1), self.topico(2)]
+        self.feitas = []
+        self.pools = {"inedita": [], "errada": [], "acertada_antiga": []}
+        self.chamadas_pool = []
+        self.registrar_retorno = {"sucesso": True, "correta": True, "letra_correta": "A", "comentario": "Sem comentário.", "duplicada": False}
+        self.registrar_chamadas = 0
+        self.avancar_chamadas = []
+        self.salvar_args = None
+        self.cards = []
+
+    @staticmethod
+    def topico(i, **kw):
+        d = {"id_edital_topico": i, "id_topico": i, "id_materia": 1, "id_edital_materia": 100,
+            "nome_topico": f"Tópico {i}", "nome_materia": "Português", "peso_manual": None,
+            "resolvidas": 0, "acertadas": 0, "resolvidas_pond": 0, "acertadas_pond": 0,
+            "ultimo_estudo": None, "erros_pendentes": 0, "inedidas_disponiveis": 10,
+            "total_disponiveis": 10, "tempo_medio_ms": 1000}
+        d.update(kw); return d
+
+    def obter_edital(self, id_edital, id_usuario): return dict(self.edital) if id_edital == 10 and id_usuario == 1 else None
+    def obter_desempenho(self, *args): return {"materias": self.materias, "blocos": self.blocos, "topicos": self.topicos}
+    def obter_incidencia(self, *args): return {"topicos": [{"id_topico": t["id_topico"], "n_total_topico": 10, "n_banca_alvo": 0, "n_total_materia_alvo": 0} for t in self.topicos]}
+    def obter_cotas_ciclo(self, *args): return {"numero_ciclo": self.edital["numero_ciclo"], "feitas": self.feitas}
+    def obter_desempenho_subtopicos(self, *args): return {"subtopicos": []}
+    def obter_evolucao(self, *args): return {"semanas": [], "hoje": 7}
+    def buscar_pool(self, id_edital, id_usuario, id_topico, nivel, **kw):
+        self.chamadas_pool.append((id_topico, nivel)); return list(self.pools.get(nivel, []))
+    def obter_questao_do_edital(self, *args):
+        return {"questao": {"id_questao": 55, "id_topico": 1, "id_materia": 1, "enunciado": "P?"},
+            "alternativas": [{"id_alternativa": 8, "letra": "A", "texto_alternativa": "A"}, {"id_alternativa": 9, "letra": "B", "texto_alternativa": "B"}]}
+    def registrar_resposta(self, *args, **kw):
+        self.registrar_chamadas += 1
+        if not self.registrar_retorno.get("duplicada"):
+            atual = next((f for f in self.feitas if f["id_materia"] == 1), None)
+            if atual: atual["quantidade"] += 1
+            else: self.feitas.append({"id_materia": 1, "quantidade": 1})
+        return dict(self.registrar_retorno)
+    def avancar_ciclo(self, id_edital, id_usuario, esperado):
+        self.avancar_chamadas.append(esperado); self.edital["numero_ciclo"] += 1; self.feitas = []; return {"sucesso": True, "numero_ciclo": self.edital["numero_ciclo"]}
+    def salvar_edital(self, *args): self.salvar_args = args; return 77
+    def obter_estrutura_edital(self, *args):
+        materias = []
+        for m in self.materias:
+            materias.append({**m, "bloco_indice": 0, "topicos": [{"id_topico": t["id_topico"], "peso_manual": t.get("peso_manual")} for t in self.topicos]})
+        return {"id_edital": 10, "titulo": "Edital", "blocos": self.blocos,
+            "materias": materias, "preferencias": {"tamanho_sessao": 20, "filtros": {}}}
+    def listar_modelos(self): return []
+    def obter_modelo(self, id_modelo): return {"titulo": "Modelo", "conteudo": {"blocos": [], "materias": self.materias}}
+    def listar_editais(self, id_usuario): return [dict(self.edital)]
+    def obter_cards(self, id_usuario): return {"editais": self.cards}
 
 
-def _incidencia_fixture():
-    return {
-        'banca_alvo_id': None,
-        'materias': [
-            {
-                'id_edital_materia': 1,
-                'total_questoes': 10,
-                'share': 100,
-                'peso_manual': 80,
-            }
-        ],
-        'topicos': [
-            {
-                'id_edital_topico': 1,
-                'total_questoes': 10,
-                'share': 100,
-                'peso_manual': None,
-            }
-        ],
-    }
+class ServicoBase(unittest.TestCase):
+    def setUp(self): self.repo = RepoFake()
 
 
-class TestPainel(unittest.TestCase):
-    AGORA = datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc)
+class ProximaTest(ServicoBase):
+    def test_fallback_subtopico_menos_visto_e_sem_gabarito(self):
+        self.repo.topicos = [self.repo.topicos[0]]
+        self.repo.pools["errada"] = [{"id_questao": 55, "resolvidas_subtopico": 1, "peso_alvo": 1}]
+        self.repo.pools["acertada_antiga"] = [{"id_questao": 55, "resolvidas_subtopico": 1, "peso_alvo": 1}]
+        res = servico.proxima_questao(10, 1, repo=self.repo, rng=random.Random(2), agora=AGORA)
+        self.assertEqual([n for _, n in self.repo.chamadas_pool], ["inedita", "errada"])
+        self.assertEqual(res["nivel_pool"], "errada")
+        self.assertNotIn("resposta_correta", res["questao"])
+        self.assertNotIn("comentario_gabarito", res["questao"])
 
-    def test_painel_combina_desempenho_incidencia_e_estados(self):
-        repo = _repo_fake()
-        repo.obter_desempenho.return_value = _desempenho_fixture()
-        repo.obter_incidencia.return_value = _incidencia_fixture()
+    def test_topico_sem_pool_e_marcado_e_outro_e_usado(self):
+        self.repo.topicos[0]["ultimo_estudo"] = "2026-11-20T12:00:00+00:00"
+        self.repo.pools["inedita"] = [{"id_questao": 55, "resolvidas_subtopico": 0, "peso_alvo": 1}]
+        def pool(id_edital, id_usuario, id_topico, nivel, **kw):
+            self.repo.chamadas_pool.append((id_topico, nivel)); return self.repo.pools["inedita"] if id_topico == 2 and nivel == "inedita" else []
+        self.repo.buscar_pool = pool
+        res = servico.proxima_questao(10, 1, repo=self.repo, rng=random.Random(1), agora=AGORA)
+        self.assertFalse(res["estado_vazio"])
+        self.assertIn(1, res["topicos_esgotados"])
 
-        painel = servico.obter_painel(10, 1, repo=repo, agora=self.AGORA)
+    def test_estado_vazio_explicativo(self):
+        self.repo.topicos = []
+        res = servico.proxima_questao(10, 1, repo=self.repo, rng=random.Random(1), agora=AGORA)
+        self.assertTrue(res["estado_vazio"]); self.assertIn("mensagem", res)
 
-        repo.obter_desempenho.assert_called_once_with(10, 1)
-        repo.obter_incidencia.assert_called_once_with(10, 1)
 
-        materia = painel['materias'][0]
-        self.assertEqual(materia['importancia'], 100.0)
-        self.assertEqual(materia['origem_peso'], 'manual')
-        self.assertEqual(materia['cobertura'], 20.0)
-        self.assertEqual(materia['estado'], 'em_estudo')
-        self.assertEqual(materia['rotulo_prioridade'], 'alta')
-
-        topico = painel['topicos'][0]
-        self.assertEqual(topico['importancia'], 100.0)
-        self.assertEqual(topico['origem_peso'], 'incidencia')
-        self.assertEqual(topico['estado'], 'em_estudo')
-        self.assertEqual(topico['meta'], 8)
-
-        self.assertEqual(painel['geral']['estado'], 'em_andamento')
-        self.assertEqual(painel['geral']['percentual_concluido'], 20.0)
-        self.assertEqual(painel['geral']['topicos_total'], 1)
-        self.assertEqual(painel['geral']['topicos_dominados'], 0)
-        self.assertEqual(painel['geral']['dias_sem_estudar'], 2)
-        self.assertEqual(len(painel['ranking']), 1)
-        self.assertEqual(painel['ranking'][0]['nome_topico'], 'Crase')
-
-    def test_painel_marca_banco_esgotado_e_dominio(self):
-        repo = _repo_fake()
-        desempenho = _desempenho_fixture()
-        desempenho['geral'].update(
-            {'resolvidas': 10, 'acertadas': 9, 'total_questoes': 10, 'taxa': 90}
-        )
-        desempenho['materias'][0].update(
-            {'resolvidas': 10, 'acertadas': 9, 'taxa': 90}
-        )
-        desempenho['topicos'][0].update(
-            {'resolvidas': 10, 'acertadas': 9, 'taxa': 90}
-        )
-        repo.obter_desempenho.return_value = desempenho
-        repo.obter_incidencia.return_value = _incidencia_fixture()
-
-        painel = servico.obter_painel(10, 1, repo=repo, agora=self.AGORA)
-
-        self.assertEqual(painel['geral']['estado'], 'banco_esgotado')
-        self.assertEqual(painel['geral']['percentual_concluido'], 100.0)
-        self.assertEqual(painel['topicos'][0]['estado'], 'dominado')
-        self.assertTrue(painel['topicos'][0]['dominado'])
-        self.assertTrue(painel['topicos'][0]['banco_esgotado'])
-
-    def test_painel_de_edital_ausente_falha_antes_das_rpcs(self):
-        repo = _repo_fake()
-        repo.obter_edital.return_value = None
-
-        with self.assertRaises(servico.EditalNaoEncontrado):
-            servico.obter_painel(10, 1, repo=repo)
-
-        repo.obter_desempenho.assert_not_called()
-        repo.obter_incidencia.assert_not_called()
-
-    def test_painel_rejeita_ids_invalidos(self):
+class RespostaTest(ServicoBase):
+    def test_resposta_invalida_nao_grava(self):
         with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.obter_painel(0, 1, repo=_repo_fake())
+            servico.responder_questao(10, 1, 55, letra="Z", request_id=UUID, repo=self.repo)
+        self.assertEqual(self.repo.registrar_chamadas, 0)
 
-
-def _cotas_fixture():
-    return {
-        'geral': {
-            'total_questoes': 20,
-            'resolvidas': 10,
-            'acertadas': 5,
-            'taxa': 50,
-            'percentual_concluido': 50,
-        },
-        'materias': [
-            {
-                'id_edital_materia': 1,
-                'id_materia': 1,
-                'nome_materia': 'Concluída',
-                'ordem': 1,
-                'peso_manual': None,
-                'topicos_total': 2,
-                'topicos_concluidos': 2,
-                'total_questoes': 10,
-                'resolvidas': 10,
-                'acertadas': 10,
-                'taxa': 100,
-            },
-            {
-                'id_edital_materia': 2,
-                'id_materia': 2,
-                'nome_materia': 'Pendente',
-                'ordem': 2,
-                'peso_manual': None,
-                'topicos_total': 2,
-                'topicos_concluidos': 0,
-                'total_questoes': 10,
-                'resolvidas': 0,
-                'acertadas': 0,
-                'taxa': 0,
-            },
-        ],
-    }
-
-
-class TestPlanoCiclo(unittest.TestCase):
-    def test_plano_exclui_materia_concluida_e_respeita_capacidade(self):
-        repo = _repo_fake()
-        repo.obter_cotas_ciclo.return_value = _cotas_fixture()
-
-        plano = servico.calcular_plano_ciclo(
-            10, 1, total_vagas=40, repo=repo
-        )
-
-        por_nome = {
-            materia['nome_materia']: materia for materia in plano['materias']
-        }
-        self.assertTrue(por_nome['Concluída']['concluida'])
-        self.assertEqual(por_nome['Concluída']['cota'], 0)
-        self.assertFalse(por_nome['Pendente']['concluida'])
-        self.assertEqual(por_nome['Pendente']['cota'], 10)
-        self.assertEqual(plano['total_cotas'], 10)
-        self.assertEqual(plano['total_vagas'], 40)
-
-    def test_plano_da_mais_cotas_para_materia_mais_fragil(self):
-        repo = _repo_fake()
-        cotas = _cotas_fixture()
-        cotas['materias'][0].update(
-            {
-                'topicos_concluidos': 0,
-                'resolvidas': 5,
-                'acertadas': 5,
-                'taxa': 100,
-            }
-        )
-        cotas['materias'][1].update(
-            {'resolvidas': 5, 'acertadas': 0, 'taxa': 0}
-        )
-        repo.obter_cotas_ciclo.return_value = cotas
-
-        plano = servico.calcular_plano_ciclo(
-            10, 1, total_vagas=10, repo=repo
-        )
-
-        primeira, segunda = plano['materias']
-        self.assertEqual(plano['total_cotas'], 10)
-        self.assertGreater(segunda['cota'], primeira['cota'])
-        self.assertTrue(all(materia['cota'] >= 1 for materia in plano['materias']))
-
-    def test_plano_com_todas_as_materias_concluidas_nao_gera_cotas(self):
-        repo = _repo_fake()
-        cotas = _cotas_fixture()
-        for materia in cotas['materias']:
-            materia['topicos_concluidos'] = materia['topicos_total']
-        repo.obter_cotas_ciclo.return_value = cotas
-
-        plano = servico.calcular_plano_ciclo(10, 1, repo=repo)
-
-        self.assertEqual(plano['total_cotas'], 0)
-        self.assertTrue(all(materia['cota'] == 0 for materia in plano['materias']))
-
-    def test_plano_de_edital_ausente_nao_consulta_cotas(self):
-        repo = _repo_fake()
-        repo.obter_edital.return_value = None
-
-        with self.assertRaises(servico.EditalNaoEncontrado):
-            servico.calcular_plano_ciclo(10, 1, repo=repo)
-
-        repo.obter_cotas_ciclo.assert_not_called()
-
-    def test_plano_usa_ciclo_padrao_quando_vagas_nao_sao_informadas(self):
-        repo = _repo_fake()
-        repo.obter_cotas_ciclo.return_value = _cotas_fixture()
-
-        plano = servico.calcular_plano_ciclo(
-            10, 1, total_vagas=None, repo=repo
-        )
-
-        self.assertEqual(plano['total_vagas'], 40)
-
-
-def _pools():
-    return {
-        'prioridade': [
-            {
-                'id_questao': indice + 1,
-                'id_materia': 1,
-                'id_topico': 1,
-                'prioridade_base': 100 - indice,
-                'ultima_tentativa_em': None,
-            }
-            for indice in range(20)
-        ],
-        'revisao': [
-            {
-                'id_questao': indice + 101,
-                'id_materia': 1,
-                'id_topico': 1,
-                'prioridade_base': 50,
-                'ultima_tentativa_em': '2026-01-01T12:00:00Z',
-            }
-            for indice in range(20)
-        ],
-        'cobertura': [
-            {
-                'id_questao': indice + 201,
-                'id_materia': 1,
-                'id_topico': 1,
-                'prioridade_base': 30,
-                'ultima_tentativa_em': None,
-            }
-            for indice in range(20)
-        ],
-    }
-
-
-class TestMontarSessao(unittest.TestCase):
-    def test_sessao_consulta_os_tres_papeis_e_intercala(self):
-        repo = _repo_fake()
-        pools = _pools()
-        chamadas = []
-
-        def buscar(id_edital, id_usuario, **kwargs):
-            chamadas.append(kwargs)
-            return pools[kwargs['papel']]
-
-        repo.buscar_pool.side_effect = buscar
-
-        resultado = servico.montar_sessao(
-            10, 1, tamanho=10, repo=repo, rng=random.Random(2)
-        )
-
-        self.assertEqual(
-            [chamada['papel'] for chamada in chamadas],
-            ['prioridade', 'revisao', 'cobertura'],
-        )
-        self.assertEqual(
-            {chamada['limite'] for chamada in chamadas}, {60}
-        )
-        self.assertEqual(resultado['tamanho'], 10)
-        self.assertEqual(resultado['papeis'], {
-            'prioridade': 6,
-            'revisao': 2,
-            'cobertura': 2,
-        })
-        self.assertFalse(resultado['foco_vazio'])
-        self.assertFalse(resultado['revisao_forcada'])
-        self.assertEqual(
-            len({item['id_questao'] for item in resultado['itens']}), 10
-        )
-
-    def test_sessao_forca_revisao_quando_nada_esta_vencido(self):
-        repo = _repo_fake()
-        forcadas = _pools()['revisao'][:5]
-        chamadas = []
-
-        def buscar(id_edital, id_usuario, **kwargs):
-            chamadas.append(kwargs)
-            if (
-                kwargs['papel'] == 'revisao'
-                and kwargs['intervalo_revisao_dias'] == 0
-            ):
-                return forcadas
-            return []
-
-        repo.buscar_pool.side_effect = buscar
-
-        resultado = servico.montar_sessao(10, 1, tamanho=10, repo=repo)
-
-        self.assertEqual(len(chamadas), 4)
-        self.assertEqual(chamadas[-1]['papel'], 'revisao')
-        self.assertEqual(chamadas[-1]['intervalo_revisao_dias'], 0)
-        self.assertEqual(chamadas[-1]['intervalo_retencao_dias'], 0)
-        self.assertEqual(resultado['tamanho'], 5)
-        self.assertTrue(resultado['revisao_forcada'])
-
-    def test_sessao_com_foco_vazio_cai_para_o_edital_inteiro(self):
-        repo = _repo_fake()
-        pools = _pools()
-
-        def buscar(id_edital, id_usuario, **kwargs):
-            return pools[kwargs['papel']]
-
-        repo.buscar_pool.side_effect = buscar
-
-        resultado = servico.montar_sessao(
-            10,
-            1,
-            tamanho=5,
-            foco={'id_materia': 99},
-            repo=repo,
-            rng=random.Random(4),
-        )
-
-        self.assertTrue(resultado['foco_vazio'])
-        self.assertEqual(resultado['foco'], {'id_materia': 99})
-        self.assertEqual(len(resultado['itens']), 5)
-        self.assertTrue(
-            all(item['id_materia'] == 1 for item in resultado['itens'])
-        )
-
-    def test_sessao_sem_questoes_devolve_estrutura_vazia(self):
-        repo = _repo_fake()
-
-        resultado = servico.montar_sessao(10, 1, tamanho=10, repo=repo)
-
-        self.assertEqual(resultado['itens'], [])
-        self.assertEqual(resultado['tamanho'], 0)
-        self.assertFalse(resultado['revisao_forcada'])
-        self.assertEqual(repo.buscar_pool.call_count, 4)
-
-    def test_sessao_de_edital_ausente_falha_antes_do_pool(self):
-        repo = _repo_fake()
-        repo.obter_edital.return_value = None
-
-        with self.assertRaises(servico.EditalNaoEncontrado):
-            servico.montar_sessao(10, 1, repo=repo)
-
-        repo.buscar_pool.assert_not_called()
-
-
-class TestRegistrarResposta(unittest.TestCase):
-    def test_resposta_delega_ids_e_metadados_ao_repositorio(self):
-        repo = _repo_fake()
-        repo.registrar_resposta.return_value = {
-            'sucesso': True,
-            'correta': True,
-            'letra_correta': 'B',
-            'duplicada': False,
-        }
-
-        dados = servico.registrar_resposta(
-            10,
-            1,
-            555,
-            2222,
-            request_id='00000000-0000-0000-0000-000000000001',
-            tempo_resposta_ms=1500,
-            repo=repo,
-        )
-
-        repo.registrar_resposta.assert_called_once_with(
-            10,
-            1,
-            555,
-            2222,
-            request_id='00000000-0000-0000-0000-000000000001',
-            tempo_resposta_ms=1500,
-        )
-        self.assertTrue(dados['correta'])
-
-    def test_resposta_rejeita_id_invalido_antes_do_repositorio(self):
-        repo = _repo_fake()
-
+    def test_request_id_obrigatorio(self):
         with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.registrar_resposta(10, 1, 0, 2222, repo=repo)
-        with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.registrar_resposta(10, 1, 555, 'abc', repo=repo)
-        with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.registrar_resposta('x', 1, 555, 2222, repo=repo)
+            servico.responder_questao(10, 1, 55, letra="A", repo=self.repo)
+        self.assertEqual(self.repo.registrar_chamadas, 0)
 
-        repo.registrar_resposta.assert_not_called()
+    def test_ciclo_fecha_incrementa_e_recalcula(self):
+        self.repo.topicos = [self.repo.topicos[0]]; self.repo.feitas = [{"id_materia": 1, "quantidade": 59}]
+        res = servico.responder_questao(10, 1, 55, letra="A", request_id=UUID, tempo_resposta_ms=1000, repo=self.repo)
+        self.assertTrue(res["ciclo_avancou"]); self.assertEqual(res["numero_ciclo"], 2)
+        self.assertEqual(self.repo.avancar_chamadas, [1])
 
-    def test_resposta_com_retorno_invalido_levanta_erro(self):
-        repo = _repo_fake()
-        repo.registrar_resposta.return_value = None
-
-        with self.assertRaises(RuntimeError):
-            servico.registrar_resposta(10, 1, 555, 2222, repo=repo)
-
-    def test_resposta_duplicada_e_repassada_ao_chamador(self):
-        repo = _repo_fake()
-        repo.registrar_resposta.return_value = {
-            'sucesso': True,
-            'correta': False,
-            'duplicada': True,
-        }
-
-        dados = servico.registrar_resposta(10, 1, 555, 2222, repo=repo)
-
-        self.assertTrue(dados['duplicada'])
-
-    def test_resposta_rejeita_request_id_invalido_sem_chamar_repositorio(self):
-        repo = _repo_fake()
-
-        with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.registrar_resposta(
-                10, 1, 555, 2222, request_id='nao-e-uuid', repo=repo
-            )
-
-        repo.registrar_resposta.assert_not_called()
-
-    def test_resposta_normaliza_uuid_para_texto_canonico(self):
-        import uuid
-
-        repo = _repo_fake()
-        repo.registrar_resposta.return_value = {'sucesso': True}
-        identificador = uuid.UUID('00000000-0000-4000-8000-0000000000AB')
-
-        servico.registrar_resposta(
-            10, 1, 555, 2222, request_id=identificador, repo=repo
-        )
-
-        self.assertEqual(
-            repo.registrar_resposta.call_args.kwargs['request_id'],
-            '00000000-0000-4000-8000-0000000000ab',
-        )
+    def test_duplicado_nao_avanca_nem_duplica(self):
+        self.repo.registrar_retorno["duplicada"] = True; self.repo.topicos = [self.repo.topicos[0]]
+        self.repo.feitas = [{"id_materia": 1, "quantidade": 60}]
+        res = servico.responder_questao(10, 1, 55, letra="A", request_id=UUID, repo=self.repo)
+        self.assertFalse(res["ciclo_avancou"]); self.assertEqual(self.repo.avancar_chamadas, [])
 
 
-class TestListarEditais(unittest.TestCase):
-    def test_lista_garante_status_e_ignora_itens_invalidos(self):
-        repo = _repo_fake()
-        repo.listar_editais.return_value = [
-            {'id_edital': 1, 'titulo': 'Sem status'},
-            {'id_edital': 2, 'titulo': 'Concluído', 'status': 'concluido'},
-            'lixo',
-            None,
-        ]
+class DashboardTest(ServicoBase):
+    def test_dashboard_completo_e_constante_em_chamadas(self):
+        repo = MagicMock(wraps=self.repo)
+        self.repo.topicos[0].update(resolvidas=5, acertadas_pond=1, resolvidas_pond=4, erros_pendentes=2)
+        res = servico.obter_dashboard(10, 1, repo=repo, agora=AGORA)
+        self.assertEqual(repo.obter_desempenho.call_count, 1)
+        self.assertEqual(repo.obter_incidencia.call_count, 1)
+        self.assertEqual(repo.obter_cotas_ciclo.call_count, 1)
+        self.assertEqual(repo.obter_desempenho_subtopicos.call_count, 1)
+        self.assertEqual(repo.obter_evolucao.call_count, 1)
+        self.assertEqual(res["geral"]["confianca"], "baixa")
+        self.assertEqual(len(res["ranking"]), 2)
+        self.assertEqual(res["lembrete_hoje"]["faltam"], 23)
+        self.assertIn(res["blocos"][0]["risco"], {"verde", "amarelo", "vermelho"})
+        self.assertIn("estatisticas", res)
 
-        editais = servico.listar_editais(1, repo=repo)
-
-        self.assertEqual(len(editais), 2)
-        self.assertEqual(editais[0]['status'], 'ativo')
-        self.assertEqual(editais[1]['status'], 'concluido')
-
-    def test_lista_rejeita_usuario_invalido(self):
-        repo = _repo_fake()
-
-        with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.listar_editais(0, repo=repo)
-
-        repo.listar_editais.assert_not_called()
-
-
-class TestLimitesDeEntrada(unittest.TestCase):
-    def test_tamanho_da_sessao_e_limitado_ao_intervalo_configurado(self):
-        repo = _repo_fake()
-        repo.buscar_pool.return_value = _pools()['prioridade']
-
-        pequena = servico.montar_sessao(10, 1, tamanho=0, repo=repo)
-        self.assertEqual(pequena['tamanho_solicitado'], 1)
-
-        grande = servico.montar_sessao(10, 1, tamanho=10_000, repo=repo)
-        self.assertEqual(grande['tamanho_solicitado'], 100)
-
-    def test_tamanho_invalido_levanta_erro_de_dados(self):
-        with self.assertRaises(servico.DadosEditalInvalidos):
-            servico.montar_sessao(10, 1, tamanho='muitas', repo=_repo_fake())
-
-    def test_foco_invalido_e_ignorado(self):
-        repo = _repo_fake()
-        capturado = {}
-
-        def buscar(id_edital, id_usuario, **kwargs):
-            capturado.update(kwargs)
-            return []
-
-        repo.buscar_pool.side_effect = buscar
-
-        resultado = servico.montar_sessao(
-            10, 1, foco={'id_materia': 'abc', 'id_topico': -2}, repo=repo
-        )
-
-        self.assertIsNone(resultado['foco'])
-        self.assertFalse(resultado['foco_vazio'])
-        self.assertEqual(capturado['limite'], 60)
-
-    def test_foco_aumenta_limite_do_pool_por_papel(self):
-        repo = _repo_fake()
-        chamadas = []
-
-        def buscar(id_edital, id_usuario, **kwargs):
-            chamadas.append(kwargs)
-            return []
-
-        repo.buscar_pool.side_effect = buscar
-
-        servico.montar_sessao(
-            10, 1, tamanho=10, foco={'id_topico': 3}, repo=repo
-        )
-
-        self.assertEqual([chamada['limite'] for chamada in chamadas], [200] * 4)
-        self.assertEqual(
-            chamadas[-1]['intervalo_revisao_dias'], 0
-        )
+    def test_cards_usa_uma_consulta_e_calcula_metricas(self):
+        self.repo.cards = [{"edital": self.repo.edital, "blocos": self.repo.blocos, "materias": self.repo.materias,
+            "topicos": self.repo.topicos, "feitas": [{"id_materia": 1, "quantidade": 3}]}]
+        repo = MagicMock(wraps=self.repo)
+        cards = servico.listar_editais(1, repo=repo, agora=AGORA)
+        self.assertEqual(repo.obter_cards.call_count, 1)
+        self.assertIn("nota_projetada", cards[0]); self.assertIn("progresso_ciclo", cards[0])
+    def test_cards_sem_rpc_usa_tabela_legada_sem_metricas_falsas(self):
+        repo = MagicMock(wraps=self.repo)
+        repo.obter_cards.side_effect = MigracaoEditalPendente("fn_edital_cards ausente")
+        repo.listar_editais.return_value = [dict(self.repo.edital)]
+        cards = servico.listar_editais(1, repo=repo, agora=AGORA)
+        self.assertEqual(len(cards), 1)
+        self.assertTrue(cards.compatibilidade)
+        self.assertTrue(cards[0]["compatibilidade"])
+        self.assertIsNone(cards[0]["nota_projetada"])
+        self.assertIsNone(cards[0]["progresso_ciclo"])
+        repo.listar_editais.assert_called_once_with(1)
+    def test_cards_sem_rpc_e_sem_editais_mantem_indicador_de_compatibilidade(self):
+        repo = MagicMock(wraps=self.repo)
+        repo.obter_cards.side_effect = MigracaoEditalPendente("fn_edital_cards ausente")
+        repo.listar_editais.return_value = []
+        cards = servico.listar_editais(1, repo=repo, agora=AGORA)
+        self.assertEqual(cards, [])
+        self.assertTrue(cards.compatibilidade)
 
 
-if __name__ == '__main__':
-    unittest.main()
+class CadastroTest(ServicoBase):
+    def dados(self):
+        return {"titulo": "Novo edital", "tamanho_sessao": 20,
+            "blocos": [{"nome": "Bloco I", "peso": 2, "nota_minima_pct": 60}],
+            "materias": [{"id_materia": 1, "qtd_questoes": 20, "pontos_por_questao": 1, "bloco_indice": 0,
+                "topicos": [{"id_topico": 1, "peso_manual": None}]}]}
 
+    def test_criar_transacional(self):
+        res = servico.criar_edital(1, self.dados(), repo=self.repo)
+        self.assertEqual(res["id_edital"], 77); self.assertIsNotNone(self.repo.salvar_args)
+
+    def test_duplicata_e_peso_invalido(self):
+        dados = self.dados(); dados["materias"].append(dados["materias"][0])
+        with self.assertRaises(servico.DadosEditalInvalidos): servico.criar_edital(1, dados, repo=self.repo)
+        dados = self.dados(); dados["blocos"][0]["peso"] = 0
+        with self.assertRaises(servico.DadosEditalInvalidos): servico.criar_edital(1, dados, repo=self.repo)
+        self.assertIsNone(self.repo.salvar_args)
+
+    def test_editar_valida_posse_antes_da_rpc(self):
+        self.repo.obter_edital = lambda *args: None
+        with self.assertRaises(servico.EditalNaoEncontrado): servico.editar_edital(10, 1, self.dados(), repo=self.repo)
+        self.assertIsNone(self.repo.salvar_args)
+
+    def test_previsualizacao_normalizada(self):
+        res = servico.previsualizar_importancia(self.dados())
+        self.assertAlmostEqual(sum(res["materias"].values()), 100)
+
+
+class SqlContratoTest(unittest.TestCase):
+    def test_desempenho_isolado_por_edital_e_pool_tem_tres_niveis(self):
+        raiz = Path(__file__).resolve().parents[2]
+        consultas = (raiz / "docs/migrations/edital_v2_fase1_consultas.sql").read_text(encoding="utf-8")
+        desempenho = consultas.split("create or replace function public.fn_edital_desempenho(", 1)[1].split("create or replace function public.fn_edital_desempenho_subtopicos", 1)[0]
+        self.assertIn("h.id_edital=p_id_edital", desempenho)
+        self.assertIn("h.id_edital=e.id_edital", consultas)
+        self.assertIn("h.id_edital is not null", consultas)
+        self.assertIn("resolvidas_pond", desempenho); self.assertIn("erros_pendentes", desempenho)
+        pool = (raiz / "docs/migrations/edital_v2_fase1_pool_resposta.sql").read_text(encoding="utf-8")
+        self.assertIn("h.id_edital=p_id_edital", pool)
+        for nivel in ("inedita", "errada", "acertada_antiga"): self.assertIn(nivel, pool)
+        self.assertIn("not exists", pool.lower())
+
+
+if __name__ == "__main__": unittest.main()
 

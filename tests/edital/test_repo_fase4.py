@@ -1,196 +1,46 @@
-"""Testes da Fase 4: leitura de questão e alternativas do edital (sem banco)."""
-
-import os
-import sys
 import unittest
-from unittest.mock import MagicMock, patch
-
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-
-os.environ.setdefault('FLASK_SECRET_KEY', 'teste-edital-fase-4-repo')
-
+from unittest.mock import MagicMock
 from repositories import edital_repo
 
 
-def _resultado(data):
-    resposta = MagicMock()
-    resposta.data = data
-    return resposta
+def deps(data):
+    cliente = MagicMock(); executar = MagicMock(return_value=MagicMock(data=data)); return cliente, executar
 
 
-class TestRepositorioQuestao(unittest.TestCase):
-    def _cliente(self):
-        cliente = MagicMock()
-        consulta = MagicMock()
-        consulta.select.return_value = consulta
-        consulta.eq.return_value = consulta
-        consulta.order.return_value = consulta
-        consulta.limit.return_value = consulta
-        cliente.table.return_value = consulta
-        return cliente, consulta
+class RepoEstudoDashboardTest(unittest.TestCase):
+    def test_alternativas_nao_selecionam_gabarito(self):
+        cliente, executar = deps([])
+        edital_repo.listar_alternativas(10, cliente=cliente, executar=executar)
+        colunas = cliente.table.return_value.select.call_args.args[0]
+        self.assertNotIn("is_correct", colunas)
+        self.assertIn("texto_alternativa", colunas)
 
-    def test_listar_alternativas_nao_seleciona_gabarito(self):
-        cliente, consulta = self._cliente()
-        executar = MagicMock(
-            return_value=_resultado(
-                [
-                    {'id_alternativa': 2, 'letra': 'B', 'texto_alternativa': 'Dois'},
-                    {'id_alternativa': 1, 'letra': 'A', 'texto_alternativa': 'Um'},
-                ]
-            )
-        )
+    def test_cards_uma_rpc(self):
+        cliente, executar = deps({"editais": []})
+        edital_repo.obter_cards(20, cliente=cliente, executar=executar)
+        cliente.rpc.assert_called_once_with("fn_edital_cards", {"p_id_usuario": 20})
+        self.assertEqual(executar.call_count, 1)
 
-        alternativas = edital_repo.listar_alternativas(
-            10, cliente=cliente, executar=executar
-        )
+    def test_evolucao_e_subtopicos(self):
+        cliente, executar = deps({"semanas": [], "hoje": 2})
+        edital_repo.obter_evolucao(10, 20, cliente=cliente, executar=executar)
+        self.assertEqual(cliente.rpc.call_args.args[0], "fn_edital_evolucao")
+        cliente, executar = deps({"subtopicos": []})
+        edital_repo.obter_desempenho_subtopicos(10, 20, cliente=cliente, executar=executar)
+        self.assertEqual(cliente.rpc.call_args.args[0], "fn_edital_desempenho_subtopicos")
 
-        self.assertEqual([item['letra'] for item in alternativas], ['A', 'B'])
-        consulta.select.assert_called_once_with(
-            'id_alternativa, letra, texto_alternativa'
-        )
-        consulta.eq.assert_called_once_with('id_questao', 10)
-        consulta.order.assert_called_once_with('letra')
+    def test_status_valido(self):
+        cliente, executar = deps([{"id_edital": 10}])
+        self.assertTrue(edital_repo.atualizar_status(10, 20, "pausado", cliente=cliente, executar=executar))
+        self.assertEqual(cliente.table.call_args.args[0], "editais_ciclo")
 
-    def test_listar_alternativas_tolera_resposta_vazia(self):
-        cliente, _ = self._cliente()
-        executar = MagicMock(return_value=_resultado(None))
+    def test_status_invalido(self):
+        with self.assertRaises(edital_repo.DadosEditalInvalidos): edital_repo.atualizar_status(1, 2, "inexistente")
 
-        self.assertEqual(
-            edital_repo.listar_alternativas(10, cliente=cliente, executar=executar),
-            [],
-        )
-
-    def test_obter_questao_exige_posse_do_edital(self):
-        with patch.object(edital_repo, 'obter_edital', return_value=None):
-            resultado = edital_repo.obter_questao_do_edital(1, 7, 99)
-
-        self.assertIsNone(resultado)
-
-    def test_obter_questao_rejeita_materia_fora_do_edital(self):
-        cliente, _ = self._cliente()
-        executar = MagicMock(
-            side_effect=[
-                _resultado(
-                    [
-                        {
-                            'id_questao': 99,
-                            'id_materia': 5,
-                            'id_topico': 50,
-                            'resposta_correta': 'A',
-                        }
-                    ]
-                ),
-                _resultado([]),
-            ]
-        )
-
-        with patch.object(
-            edital_repo,
-            'obter_edital',
-            return_value={'id_edital': 1, 'id_usuario': 7},
-        ):
-            resultado = edital_repo.obter_questao_do_edital(
-                1, 7, 99, cliente=cliente, executar=executar
-            )
-
-        self.assertIsNone(resultado)
-
-    def test_obter_questao_rejeita_topico_fora_do_edital(self):
-        cliente, _ = self._cliente()
-        executar = MagicMock(
-            side_effect=[
-                _resultado(
-                    [
-                        {
-                            'id_questao': 99,
-                            'id_materia': 5,
-                            'id_topico': 50,
-                            'resposta_correta': 'A',
-                        }
-                    ]
-                ),
-                _resultado([{'id_edital_materia': 3}]),
-                _resultado([]),
-            ]
-        )
-
-        with patch.object(
-            edital_repo,
-            'obter_edital',
-            return_value={'id_edital': 1, 'id_usuario': 7},
-        ):
-            resultado = edital_repo.obter_questao_do_edital(
-                1, 7, 99, cliente=cliente, executar=executar
-            )
-
-        self.assertIsNone(resultado)
-
-    def test_obter_questao_devolve_sem_gabarito(self):
-        cliente, consulta = self._cliente()
-        executar = MagicMock(
-            side_effect=[
-                _resultado(
-                    [
-                        {
-                            'id_questao': 99,
-                            'id_materia': 5,
-                            'id_topico': 50,
-                            'enunciado': 'Pergunta?',
-                            'resposta_correta': 'A',
-                            'comentario_gabarito': 'Segredo',
-                        }
-                    ]
-                ),
-                _resultado([{'id_edital_materia': 3}]),
-                _resultado([{'id_edital_topico': 4}]),
-                _resultado(
-                    [
-                        {
-                            'id_alternativa': 1,
-                            'letra': 'A',
-                            'texto_alternativa': 'Certa',
-                        }
-                    ]
-                ),
-            ]
-        )
-
-        with patch.object(
-            edital_repo,
-            'obter_edital',
-            return_value={'id_edital': 1, 'id_usuario': 7},
-        ):
-            dados = edital_repo.obter_questao_do_edital(
-                1, 7, 99, cliente=cliente, executar=executar
-            )
-
-        self.assertEqual(dados['questao']['enunciado'], 'Pergunta?')
-        self.assertNotIn('resposta_correta', dados['questao'])
-        self.assertNotIn('comentario_gabarito', dados['questao'])
-        self.assertEqual(dados['alternativas'][0]['letra'], 'A')
-        colunas = consulta.select.call_args_list[0].args[0]
-        self.assertNotIn('resposta_correta', colunas)
-        self.assertNotIn('comentario_gabarito', colunas)
-
-    def test_obter_questao_rejeita_questao_despublicada(self):
-        cliente, _ = self._cliente()
-        executar = MagicMock(return_value=_resultado([]))
-
-        with patch.object(
-            edital_repo,
-            'obter_edital',
-            return_value={'id_edital': 1, 'id_usuario': 7},
-        ):
-            resultado = edital_repo.obter_questao_do_edital(
-                1, 7, 99, cliente=cliente, executar=executar
-            )
-
-        self.assertIsNone(resultado)
-
-    def test_obter_questao_rejeita_id_invalido(self):
-        with self.assertRaises(edital_repo.DadosEditalInvalidos):
-            edital_repo.obter_questao_do_edital(1, 7, 0)
+    def test_edital_alheio_nao_carrega_questao(self):
+        cliente, executar = deps([])
+        self.assertIsNone(edital_repo.obter_questao_do_edital(1, 2, 3, cliente=cliente, executar=executar))
+        self.assertEqual(cliente.table.call_count, 1)
 
 
-if __name__ == '__main__':
-    unittest.main()
+if __name__ == "__main__": unittest.main()

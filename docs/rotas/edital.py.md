@@ -1,4 +1,6 @@
-# 📑 Documentação Técnica: `rotas/edital.py` (Editais Verticalizados e Ciclo de Estudos Adaptativo)
+# Documentação histórica: `rotas/edital.py` antes do Edital v2
+
+> **Aviso:** este documento descreve o antigo motor de ponteiro/meta e suas quatro tabelas de progresso. Ele não representa as rotas nem o algoritmo atuais. A referência vigente é [`../EDITAL_EM_QUESTOES_V2.md`](../EDITAL_EM_QUESTOES_V2.md). O conteúdo abaixo é preservado apenas para rastreabilidade das decisões e da auditoria histórica.
 
 O módulo de **Editais Verticalizados** representa o motor pedagógico avançado do Gabaritei. Ele transcende a mera filtragem de questões ao implementar um **Ciclo de Estudos Adaptativo de Duas Camadas** orientado pelo desempenho real do aluno. O sistema opera como um "GPS de estudos dinâmico", direcionando os esforços do estudante aos temas que exigem maior reforço prático, enquanto distribui de forma inteligente as revisões periódicas.
 

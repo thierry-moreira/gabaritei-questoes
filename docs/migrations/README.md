@@ -20,49 +20,32 @@ com `list_migrations` (MCP) ou no dashboard.
 Depois de aplicar uma migration que mexa em RLS/grants, rode os advisors de
 segurança (`get_advisors` tipo `security`) e o teste correspondente.
 
-## Edital em Questões v2 — Fase 1 (pendente de aplicação)
+## Edital em Questões v2 — aplicado em produção em 14/12/2026
 
-Arquivos:
+Arquivos, na ordem obrigatória:
 
-| Arquivo | Papel |
-|---|---|
-| `edital_v2_fase1_fundacao.sql` | Colunas `id_edital`/`origem`/`request_id` no histórico, pesos manuais, status/banca/data da prova, FKs, unicidade, índices e comentários de colunas legadas. |
-| `edital_v2_fase1_consultas.sql` | RPCs de leitura `fn_edital_desempenho`, `fn_edital_desempenho_subtopicos`, `fn_edital_incidencia` e `fn_edital_cotas_ciclo`. |
-| `edital_v2_fase1_pool_resposta.sql` | RPCs `fn_edital_pool` e `fn_edital_registrar_resposta` (resposta transacional e idempotente). |
-| `test_edital_v2_fase1.sql` | Teste estrutural transacional (termina em `rollback`). |
-| `repositories/edital_repo.py` | Contrato Python das RPCs, com testes em `tests/edital/test_repo_fase1.py`. |
+| Ordem | Arquivo | Papel |
+|---|---|---|
+| 1 | `edital_v2_fase1_fundacao.sql` | Histórico com edital/origem/tempo/request_id, RLS do vínculo, ciclo, alvos e filtros, blocos, pesos, modelos, índices e comentários de obsolescência. |
+| 2 | `edital_v2_fase1_consultas.sql` | Desempenho global por tópico/subtópico, incidência, cotas do ciclo, evolução e cards agregados. |
+| 3 | `edital_v2_fase1_pool_resposta.sql` | Pools inédita/errada/acertada antiga, resposta idempotente e avanço de ciclo com guarda de concorrência. |
+| 4 | `edital_v2_fase3_cadastro.sql` | Catálogo e salvamento transacional completo. |
+| 5 | `edital_v2_fase3_modelo_ficticio.sql` | Exemplo de modelo claramente fictício e não publicado. |
+| 6 | `edital_v2_fase1_indice_blocos_usuario.sql` | Incremento posterior aos advisors para cobrir a FK `editais_blocos.id_usuario`. |
+| 7 | `edital_v2_cards_colunas_historico_explicitas.sql` | Corrige `id_edital` ambíguo nos cards após a nova coluna do histórico; incluída na integração. |
+| 8 | `edital_v2_historico_por_edital.sql` | Isola métricas, inéditas, revisões, cards, evolução e pools pelo `id_edital`, sem backfill do histórico global. |
 
-> **Estas migrations ainda NÃO foram aplicadas**, nem em produção nem no
-> ambiente de desenvolvimento. Elas foram validadas apenas por parser de SQL
-> (PostgreSQL/PL/pgSQL); a execução real e o teste estrutural devem ser feitos
-> primeiro em um banco de desenvolvimento. O app não as aplica no deploy.
+Testes:
 
-A ordem de aplicação é a numérica acima. Nada é destrutivo: não há `DROP` de
-coluna/tabela/dado e as colunas legadas foram marcadas como obsoletas apenas
-por `COMMENT`. A Fase 2 só deve trocar as rotas para as RPCs depois que a
-migration estiver aplicada e o teste estrutural passar no ambiente de teste.
+- `test_edital_v2_fase1.sql` e `test_edital_v2_fase3.sql`: asserções estruturais com `rollback`;
+- `test_edital_v2_integracao.sql`: criação, RLS entre dois alunos e idempotência com `rollback`;
+- `tests/edital/`: funções puras, serviços, repositório, rotas e renderização;
+- `static/js/__tests__/edital_estudo.test.js`: sessão sem reload e cronômetro;
+- `static/js/__tests__/progresso.test.js`: aplicação e limites das barras compartilhadas.
 
-> **Nota (2026-11):** a migration `secure_global_writes` removeu
-> `public.eh_app_aluno()` e o requisito do header `x-app-token`. As policies
-> atuais exigem apenas a identidade do dono (`auth.uid() = auth_id` /
-> `eh_dono_do_aluno(...)`). As migrations e os testes SQL deste diretório já
-> foram atualizados para esse modelo e não dependem mais do token.
+> **Aplicação autorizada e concluída neste ambiente de produção em 14/12/2026, com isolamento do histórico revisado em 15/12/2026.** As cinco migrations principais e os três incrementos foram registrados no histórico. Os dois testes estruturais e a integração transacional com dois usuários passaram com `rollback`, sem persistir dados de teste. A integração também comprova que resposta global anterior não contamina edital novo. Os testes Python/Jest e a análise `pglast` foram executados. O modo de compatibilidade permanece apenas para outros bancos sem as migrations.
 
-## Edital em Questões v2 — Fase 3 (pendente de aplicação)
-
-Arquivos:
-
-| Arquivo | Papel |
-|---|---|
-| `edital_v2_fase3_cadastro.sql` | RPCs `fn_edital_catalogo` (catálogo de matérias/tópicos com a contagem de questões publicadas) e `fn_edital_criar` (edital + matérias + tópicos + progresso inicial em uma única transação). |
-| `test_edital_v2_fase3.sql` | Teste estrutural transacional (termina em `rollback`). |
-| `repositories/edital_repo.py` | Contrato Python das RPCs, com testes em `tests/edital/test_repo_fase3.py`. |
-
-> A Fase 3 pressupõe a Fase 1 aplicada (colunas `peso`, `banca_alvo_id`,
-> `data_prova` e `status`) e ainda **não foi aplicada em nenhum banco**. A ordem
-> é `edital_v2_fase1_fundacao.sql`, `edital_v2_fase1_consultas.sql`,
-> `edital_v2_fase1_pool_resposta.sql` e, por último,
-> `edital_v2_fase3_cadastro.sql`. O app não aplica migrations no deploy.
+As colunas/tabelas legadas não são removidas. `editais_progresso` e os contadores antigos não são mais escritos pelo fluxo v2. A edição de um edital substitui apenas sua configuração por RPC transacional; o histórico global de respostas é preservado.
 
 ## Tag das questões na view do aluno (aplicada em 2026-12-12)
 

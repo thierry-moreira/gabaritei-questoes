@@ -1,0 +1,31 @@
+{% import 'components/ai_atoms.html' as ai %}
+{% import 'components/question_atoms.html' as atoms with context %}
+{% import 'components/question_header.html' as qh with context %}
+<div class="card shadow-sm border-0 mb-4 rounded-4" id="card-questao-{{ questao.id_questao }}"><div class="card-body p-4">
+  <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+    <span class="badge papel-{{ categoria }}">{{ categoria|capitalize }}</span>
+    <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#motivo-questao">Por que esta questão?</button>
+  </div>
+  <div id="motivo-questao" class="collapse alert alert-secondary small">
+    Importância: {{ '%.2f'|format(motivo.importancia * 100) }}% · Domínio: {{ '%.1f'|format(motivo.dominio * 100) }}% ·
+    {% if motivo.dias_sem_estudar is none %}nunca estudado{% else %}{{ motivo.dias_sem_estudar }} dia(s) sem estudar{% endif %} ·
+    {{ motivo.erros_pendentes }} erro(s) pendente(s).
+  </div>
+  <div class="mb-3 pb-1 border-bottom">{{ qh.render_question_header(questao, ids_acertos=[], ids_erros=[], mode='estudo', link_numero=False) }}</div>
+  {{ atoms.render_support_text(questao.id_questao, questao.texto_base, questao.titulo_referencia, start_expanded=True) }}
+  <div class="enunciado-texto fs-5 mb-4" style="white-space:pre-wrap">{{ questao.enunciado|safe }}</div>
+  {{ atoms.render_question_image(questao.url_imagem) }}
+  <form id="formQuestao" class="form-resposta" onsubmit="return false">
+    <input type="hidden" name="id_questao" value="{{ questao.id_questao }}">
+    {{ atoms.render_alternatives_group(questao.id_questao, alternativas, input_name='res', mode='estudo') }}
+    <div class="mt-4 d-flex flex-wrap justify-content-between gap-2"><div class="d-flex gap-2">
+      <button type="button" class="btn-premium-outline" data-bs-toggle="collapse" data-bs-target="#comentarios-{{ questao.id_questao }}"><i class="bi bi-chat-text"></i> Comentários <span id="badge-comentarios-{{ questao.id_questao }}" class="badge text-bg-secondary">0</span></button>
+      <button type="button" class="btn-ai-premium" onclick="chamarIA(this)" data-id="{{ questao.id_questao }}" data-materia="{{ questao.id_materia }}" data-enunciado="{{ questao.enunciado|striptags }}" data-texto="{{ questao.texto_base or '' }}"><i class="bi bi-robot"></i> IA Explica</button>
+    </div><button type="button" class="btn btn-premium" id="btnResponder">Responder</button></div>
+    {{ ai.render_ai_container(questao.id_questao) }}{{ atoms.render_comments_section(questao) }}
+    <div id="feedback-resposta" class="mt-4 p-4 rounded-4 d-none border"><h5 id="feedback-titulo"></h5><p id="feedback-comentario" class="text-muted"></p>
+      <button type="button" class="btn btn-dark" id="btnProximaQuestao">Próxima questão</button>
+      <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalFeedback" onclick="prepararFeedback('{{ questao.id_questao }}')">Reportar</button>
+    </div>
+  </form>
+</div></div>

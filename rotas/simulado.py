@@ -4,6 +4,7 @@ from flask_login import current_user
 
 from banco_dados_aluno import supabase
 from extensoes import limiter
+from filtros_questoes import aplicar_filtro_hierarquico
 from utils import safe_execute, aluno_required
 
 simulado_bp = Blueprint('simulado', __name__)
@@ -104,39 +105,6 @@ CAMPOS_SELECAO_SIMULADO = (
 # Teto de candidatos lidos por bloco de matéria. O sorteio balanceado trabalha
 # sobre essa amostra; o corte em si é aleatório (ordem_aleatoria).
 LIMITE_POOL_SIMULADO = 500
-
-
-def _valores_inteiros(valores):
-    """Mantém apenas IDs numéricos; necessário para montar o filtro `or_`."""
-    return [
-        str(valor).strip()
-        for valor in valores
-        if str(valor).strip().isdigit()
-    ]
-
-
-def _aplicar_filtro_hierarquico(
-    query, campo_pai, valores_pai, campo_filho, valores_filho
-):
-    """Combina pai e filho com OR, não com AND.
-
-    A árvore de ÓRGÃO/CARGO (e de TÓPICO/SUBTÓPICO) permite marcar um nó
-    inteiro e um nó de outro ramo. Com AND, o segundo ramo seria descartado:
-    `id_orgao IN (A) AND id_cargo IN (B1)` não encontra o cargo B1. O filtro
-    correto é `(id_orgao IN (A) OR id_cargo IN (B1))`.
-    """
-    pais = _valores_inteiros(valores_pai)
-    filhos = _valores_inteiros(valores_filho)
-
-    if pais and filhos:
-        filtro_pai = f'{campo_pai}.in.({",".join(pais)})'
-        filtro_filho = f'{campo_filho}.in.({",".join(filhos)})'
-        return query.or_(f'{filtro_pai},{filtro_filho}')
-    if pais:
-        return query.in_(campo_pai, pais)
-    if filhos:
-        return query.in_(campo_filho, filhos)
-    return query
 
 
 def _selecionar_questoes_balanceadas(pool, quantidade, filtros_multivalor):
@@ -313,12 +281,12 @@ def gerar_simulado():
             
             if id_nivel: query = query.eq('id_nivel', id_nivel)
             if f_bancas: query = query.in_('id_banca', f_bancas)
-            query = _aplicar_filtro_hierarquico(
+            query = aplicar_filtro_hierarquico(
                 query, 'id_orgao', f_orgaos, 'id_cargo', f_cargos
             )
             if f_anos: query = query.in_('ano', f_anos)
             if f_tipos: query = query.in_('tipo_questao', f_tipos)
-            query = _aplicar_filtro_hierarquico(
+            query = aplicar_filtro_hierarquico(
                 query, 'id_topico', ids_topicos, 'id_subtopico', ids_subtopicos
             )
 

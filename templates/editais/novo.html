@@ -1,296 +1,59 @@
 {% extends 'base_aluno.html' %}
-
+{% import 'components/sidebar_filtros.html' as filtros_ui %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_editais.css') }}">
-
 <div class="container py-4 edital-wizard" id="edital-wizard"
-     data-criar-url="{{ url_for('edital.criar_edital') }}"
-     data-importar-url="{{ url_for('edital.importar_edital_texto') }}"
-     data-modelo-base="{{ url_for('edital.painel_editais') }}"
-     data-redirect="{{ url_for('edital.painel_editais') }}">
-
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 animate-premium-up">
-        <div>
-            <a href="{{ url_for('edital.painel_editais') }}" class="text-decoration-none small fw-bold" style="color: var(--texto-secundario);">
-                <i class="bi bi-arrow-left me-1"></i> Voltar aos editais
-            </a>
-            <h2 class="fw-bold mb-1 mt-2" style="color: var(--texto-principal);">
-                <i class="bi bi-magic text-primary me-2"></i> Montar novo edital
-            </h2>
-            <p class="text-muted small mb-0">
-                Três passos: dados do concurso, matérias e assuntos. Você pode ajustar a importância depois.
-            </p>
-        </div>
-    </div>
-
-    {% if migracao_pendente %}
-    <div class="alert alert-warning border-0 rounded-4 d-flex align-items-start gap-3" role="alert">
-        <i class="bi bi-cone-striped fs-4"></i>
-        <div>
-            <strong>Cadastro temporariamente indisponível.</strong>
-            <p class="mb-0 small">
-                As funções novas do edital ainda não foram aplicadas neste banco. Aplique as migrations
-                <code>edital_v2_fase1_*.sql</code> e <code>edital_v2_fase3_cadastro.sql</code> em desenvolvimento/teste.
-            </p>
-        </div>
-    </div>
-    {% endif %}
-
-    <ol class="wizard-passos" aria-label="Etapas do cadastro">
-        <li class="wizard-passo is-ativo" data-indicador="1">
-            <span class="wizard-passo-numero">1</span>
-            <span class="wizard-passo-texto">Dados do edital</span>
-        </li>
-        <li class="wizard-passo" data-indicador="2">
-            <span class="wizard-passo-numero">2</span>
-            <span class="wizard-passo-texto">Matérias</span>
-        </li>
-        <li class="wizard-passo" data-indicador="3">
-            <span class="wizard-passo-numero">3</span>
-            <span class="wizard-passo-texto">Assuntos e revisão</span>
-        </li>
-    </ol>
-
-    <form id="form-wizard" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-        <div class="wizard-erro" id="erro-wizard" role="alert" hidden></div>
-
-        <section class="wizard-step" data-step="1">
-            <div class="wizard-card">
-                <h5 class="wizard-titulo-secao"><i class="bi bi-journal-text me-2"></i> Identificação</h5>
-
-                {% if editais %}
-                <div class="mb-4">
-                    <label class="premium-label-small" for="modelo-edital">COMEÇAR DE UM MODELO (OPCIONAL)</label>
-                    <select id="modelo-edital" class="form-select premium-input-style">
-                        <option value="">Começar em branco</option>
-                        {% for e in editais %}
-                        <option value="{{ e.id_edital }}">{{ e.titulo }}</option>
-                        {% endfor %}
-                    </select>
-                    <div class="form-text text-muted">
-                        Copia as matérias, os assuntos e os pesos de um edital seu. Você pode editar tudo antes de criar.
-                    </div>
-                    <div class="small mt-2" id="status-modelo" aria-live="polite"></div>
-                </div>
-                {% endif %}
-
-                <div class="mb-4">
-                    <label class="premium-label-small" for="titulo-edital">NOME DO EDITAL / CONCURSO *</label>
-                    <input type="text" id="titulo-edital" class="form-control premium-input-style"
-                           maxlength="160" minlength="3" required
-                           placeholder="Ex.: Polícia Federal - Agente 2026">
-                </div>
-
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="premium-label-small" for="banca-alvo">BANCA-ALVO (OPCIONAL)</label>
-                        <select id="banca-alvo" class="form-select premium-input-style">
-                            <option value="">Todas as bancas</option>
-                            {% for banca in bancas %}
-                            <option value="{{ banca.id_banca }}">{{ banca.nome_banca }}</option>
-                            {% endfor %}
-                        </select>
-                        <div class="form-text text-muted">
-                            A banca-alvo é uma preferência suave (peso 2×), nunca um filtro.
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="premium-label-small" for="data-prova">DATA DA PROVA (OPCIONAL)</label>
-                        <input type="date" id="data-prova" class="form-control premium-input-style"
-                               min="2000-01-01" max="2100-12-31">
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="wizard-step" data-step="2" hidden>
-            <div class="wizard-card">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                    <h5 class="wizard-titulo-secao mb-0"><i class="bi bi-collection me-2"></i> Matérias do edital</h5>
-                    <span class="wizard-contador" id="contador-materias">0 matérias selecionadas</span>
-                </div>
-
-                <div class="input-group mb-3">
-                    <span class="input-group-text bg-transparent border-end-0" style="border-radius: 12px 0 0 12px;">
-                        <i class="bi bi-search text-primary"></i>
-                    </span>
-                    <input type="search" id="busca-materias" class="form-control premium-input-style border-start-0"
-                           placeholder="Buscar matéria..." style="border-radius: 0 12px 12px 0 !important;">
-                    <button type="button" class="btn premium-input-style ms-2" id="btn-marcar-visiveis" style="border-radius: 12px;">
-                        Marcar visíveis
-                    </button>
-                </div>
-
-                {% if catalogo.materias %}
-                <div class="wizard-grade-materias" id="lista-materias">
-                    {% for materia in catalogo.materias %}
-                    <label class="wizard-materia{% if materia.total_questoes <= 0 %} is-vazia{% endif %}"
-                           data-nome="{{ materia.nome_materia | lower }}"
-                           data-materia="{{ materia.id_materia }}">
-                        <input type="checkbox" class="check-materia" value="{{ materia.id_materia }}"
-                               data-total="{{ materia.total_questoes }}"
-                               {% if materia.total_questoes <= 0 %}disabled{% endif %}>
-                        <span class="wizard-materia-conteudo">
-                            <span class="wizard-materia-nome">{{ materia.nome_materia }}</span>
-                            <span class="wizard-materia-meta">
-                                {{ materia.topicos | length }} assunto{{ '' if (materia.topicos | length) == 1 else 's' }}
-                                &middot; {{ materia.total_questoes }} questão{{ '' if materia.total_questoes == 1 else 'ões' }}
-                                {% if materia.total_questoes <= 0 %}&middot; sem questões publicadas{% endif %}
-                            </span>
-                        </span>
-                        <span class="wizard-materia-check"><i class="bi bi-check-lg"></i></span>
-                    </label>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="wizard-vazio">
-                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                    Nenhuma matéria disponível no catálogo.
-                </div>
-                {% endif %}
-            </div>
-        </section>
-
-        <section class="wizard-step" data-step="3" hidden>
-            <div class="wizard-card">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                    <h5 class="wizard-titulo-secao mb-0"><i class="bi bi-list-check me-2"></i> Assuntos do edital</h5>
-                    <span class="wizard-contador" id="contador-topicos">0 assuntos selecionados</span>
-                </div>
-
-                <ul class="nav nav-pills wizard-abas mb-3" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="aba-manual" data-bs-toggle="pill"
-                                data-bs-target="#pane-manual" type="button" role="tab"
-                                aria-controls="pane-manual" aria-selected="true">
-                            <i class="bi bi-check2-square me-1"></i> Selecionar manualmente
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="aba-ia" data-bs-toggle="pill"
-                                data-bs-target="#pane-ia" type="button" role="tab"
-                                aria-controls="pane-ia" aria-selected="false">
-                            <i class="bi bi-stars me-1"></i> Importar do texto (3b)
-                        </button>
-                    </li>
-                </ul>
-
-                <div class="tab-content">
-                    <div class="tab-pane fade show active" id="pane-manual" role="tabpanel" aria-labelledby="aba-manual">
-                        <div class="wizard-paineis-topicos" id="paineis-topicos">
-                            {% for materia in catalogo.materias %}
-                            <section class="wizard-painel-materia" data-materia="{{ materia.id_materia }}" hidden>
-                                <div class="wizard-painel-header">
-                                    <div>
-                                        <strong>{{ materia.nome_materia }}</strong>
-                                        <span class="text-muted small d-block">
-                                            {{ materia.total_questoes }} questões publicadas
-                                        </span>
-                                    </div>
-                                    <div class="d-flex gap-2 flex-wrap">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary border-0"
-                                                data-acao="marcar-todos" data-materia="{{ materia.id_materia }}">
-                                            Marcar todos
-                                        </button>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary border-0"
-                                                data-acao="limpar" data-materia="{{ materia.id_materia }}">
-                                            Limpar
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="wizard-peso-linha">
-                                    <label for="peso-materia-{{ materia.id_materia }}">Importância da matéria (opcional)</label>
-                                    <div class="input-group input-group-sm wizard-peso-grupo">
-                                        <input type="number" id="peso-materia-{{ materia.id_materia }}"
-                                               class="form-control premium-input-style wizard-peso"
-                                               data-peso-materia="{{ materia.id_materia }}"
-                                               min="0" max="100" step="1" placeholder="Auto">
-                                        <span class="input-group-text">/ 100</span>
-                                    </div>
-                                </div>
-
-                                {% if materia.topicos %}
-                                <div class="wizard-grade-topicos">
-                                    {% for topico in materia.topicos %}
-                                    <label class="wizard-topico{% if topico.total_questoes <= 0 %} is-vazia{% endif %}"
-                                           data-topico="{{ topico.id_topico }}">
-                                        <input type="checkbox" class="check-topico" value="{{ topico.id_topico }}"
-                                               data-materia="{{ materia.id_materia }}"
-                                               data-total="{{ topico.total_questoes }}"
-                                               {% if topico.total_questoes <= 0 %}disabled{% endif %}>
-                                        <span class="wizard-topico-nome">{{ topico.nome_topico }}</span>
-                                        <span class="wizard-topico-meta">{{ topico.total_questoes }}</span>
-                                        <input type="number" class="wizard-peso-topico" data-peso-topico="{{ topico.id_topico }}"
-                                               min="0" max="100" step="1" placeholder="Auto"
-                                               aria-label="Importância do tópico {{ topico.nome_topico }}">
-                                    </label>
-                                    {% endfor %}
-                                </div>
-                                {% else %}
-                                <div class="text-muted small">Esta matéria não tem assuntos cadastrados.</div>
-                                {% endif %}
-                            </section>
-                            {% endfor %}
-                        </div>
-
-                        <div class="wizard-vazio" id="aviso-sem-materias">
-                            Volte à etapa 2 e selecione ao menos uma matéria.
-                        </div>
-                    </div>
-
-                    <div class="tab-pane fade" id="pane-ia" role="tabpanel" aria-labelledby="aba-ia">
-                        <div class="wizard-ia-caixa">
-                            <div class="d-flex align-items-start gap-3 mb-3">
-                                <i class="bi bi-robot fs-3 text-primary"></i>
-                                <div>
-                                    <strong>Cole o conteúdo programático do edital</strong>
-                                    <p class="small text-muted mb-0">
-                                        A IA da sua conta identifica matérias e assuntos e marca o que encontrar no catálogo.
-                                        Você revisa tudo antes de criar. O texto não é salvo.
-                                    </p>
-                                </div>
-                            </div>
-                            <textarea id="texto-edital" class="form-control premium-input-style" rows="9"
-                                      maxlength="20000"
-                                      placeholder="Cole aqui o texto do edital (máximo de 20.000 caracteres)..."></textarea>
-                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mt-3">
-                                <span class="small text-muted" id="contador-texto-ia">0 / 20.000 caracteres</span>
-                                <button type="button" class="btn btn-premium px-4" id="btn-importar-ia">
-                                    <i class="bi bi-stars me-1"></i> Analisar com IA
-                                </button>
-                            </div>
-                            <div class="wizard-resultado-ia mt-3" id="resultado-ia" hidden></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="wizard-resumo mt-4" id="resumo-final"></div>
-            </div>
-        </section>
-
-        <div class="wizard-acoes">
-            <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold" id="btn-voltar" hidden>
-                <i class="bi bi-arrow-left me-1"></i> Voltar
-            </button>
-            <div class="ms-auto d-flex gap-2">
-                <a href="{{ url_for('edital.painel_editais') }}" class="btn btn-link text-muted text-decoration-none fw-bold">Cancelar</a>
-                <button type="button" class="btn btn-premium px-5" id="btn-proximo">
-                    Próximo <i class="bi bi-arrow-right ms-1"></i>
-                </button>
-                <button type="submit" class="btn btn-premium px-5" id="btn-criar" hidden>
-                    <i class="bi bi-rocket-takeoff-fill me-1"></i> Criar meu edital
-                </button>
-            </div>
-        </div>
-    </form>
+  data-save-url="{{ url_for('edital.editar_edital', id_edital=edital.id_edital) if edital else url_for('edital.criar_edital') }}"
+  data-preview-url="{{ url_for('edital.previsualizar_importancia') }}"
+  data-importar-url="{{ url_for('edital.importar_edital_texto') }}" data-redirect="{{ url_for('edital.painel_editais') }}">
+  <a href="{{ url_for('edital.painel_editais') }}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left"></i> Voltar</a>
+  <h2 class="fw-bold mt-2">{{ 'Editar edital' if edital else 'Montar novo edital' }}</h2>
+  <p class="text-muted">Conteúdo, pesos e preferências. Todos os pesos são opcionais.</p>
+  <ol class="wizard-passos" aria-label="Etapas">
+    <li class="wizard-passo is-ativo" data-indicador="1"><span class="wizard-passo-numero">1</span> Conteúdo</li>
+    <li class="wizard-passo" data-indicador="2"><span class="wizard-passo-numero">2</span> Pesos</li>
+    <li class="wizard-passo" data-indicador="3"><span class="wizard-passo-numero">3</span> Preferências</li>
+  </ol>
+  <form id="form-wizard" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div id="erro-wizard" class="alert alert-danger" role="alert" hidden></div>
+    <section class="wizard-step wizard-card" data-step="1">
+      <div class="d-flex justify-content-between align-items-center mb-3"><h4 class="mb-0">Conteúdo do edital</h4>
+        {% if modelos %}<select id="modelo-publicado" class="form-select w-auto" aria-label="Começar de um modelo"><option value="">Começar de um modelo…</option>{% for m in modelos %}<option value="{{ m.id_modelo }}">{{ m.titulo }}</option>{% endfor %}</select>{% endif %}
+      </div>
+      <div class="filtros-campos" id="seletor-edital" data-filtros-campos>{{ filtros_ui.render_materia_assunto(catalogo.materias) }}</div>
+      <details class="mt-3"><summary>Importar texto do edital com IA (opcional)</summary>
+        <label for="texto-edital" class="form-label mt-3">Cole o conteúdo programático</label>
+        <textarea id="texto-edital" class="form-control" rows="7" maxlength="20000"></textarea>
+        <button type="button" class="btn btn-outline-primary mt-2" id="btn-importar-ia">Sugerir mapeamento</button><div id="resultado-ia" class="small mt-2" aria-live="polite"></div>
+      </details>
+    </section>
+    <section class="wizard-step wizard-card" data-step="2" hidden>
+      <div class="d-flex justify-content-between align-items-center"><div><h4>Pesos do edital</h4><p class="text-muted">Deixe em branco para usar pesos iguais/incidência.</p></div><button type="button" class="btn btn-outline-secondary" id="btn-pesos-iguais">Não sei / usar iguais</button></div>
+      <div class="d-flex justify-content-between align-items-center mt-3 mb-2"><h5>Blocos (opcional)</h5><button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-bloco">Adicionar bloco</button></div>
+      <div id="blocos-container"></div>
+      <div class="table-responsive mt-3"><table class="table align-middle edital-tabela"><thead><tr><th>Matéria</th><th>Questões</th><th>Pontos/questão</th><th>Bloco</th><th>Importância prévia</th><th>Peso manual</th></tr></thead><tbody id="pesos-materias"></tbody></table></div>
+      <details id="pesos-avancados"><summary>Pesos manuais por tópico (avançado)</summary><div id="pesos-topicos"></div></details>
+    </section>
+    <section class="wizard-step wizard-card" data-step="3" hidden>
+      <h4>Preferências</h4><div class="row g-3">
+        <div class="col-12"><label for="titulo-edital" class="form-label">Título *</label><input id="titulo-edital" class="form-control" minlength="3" maxlength="160" required></div>
+        <div class="col-md-4"><label for="banca-alvo" class="form-label">Banca-alvo</label><select id="banca-alvo" class="form-select"><option value="">Todas</option>{% for b in bancas %}<option value="{{ b.nome_banca }}">{{ b.nome_banca }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label for="orgao-alvo" class="form-label">Órgão-alvo</label><input id="orgao-alvo" class="form-control" list="lista-orgaos"><datalist id="lista-orgaos">{% for o in orgaos %}<option value="{{ o }}">{% endfor %}</datalist></div>
+        <div class="col-md-4"><label for="cargo-alvo" class="form-label">Cargo-alvo</label><input id="cargo-alvo" class="form-control" list="lista-cargos"><datalist id="lista-cargos">{% for c in cargos %}<option value="{{ c }}">{% endfor %}</datalist></div>
+        <div class="col-md-4"><label for="modalidade" class="form-label">Modalidade (filtro rígido)</label><select id="modalidade" class="form-select"><option value="">Todas</option>{% for m in modalidades %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label for="escolaridade" class="form-label">Escolaridade (filtro rígido)</label><select id="escolaridade" class="form-select"><option value="">Todas</option>{% for e in escolaridades %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label for="ano-minimo" class="form-label">Ano mínimo</label><input id="ano-minimo" type="number" min="1900" max="2100" class="form-control"></div>
+        <div class="col-md-4"><label for="data-prova" class="form-label">Data da prova</label><input id="data-prova" type="date" class="form-control"></div>
+        <div class="col-md-4"><label for="tamanho-sessao" class="form-label">Questões por sessão</label><input id="tamanho-sessao" type="number" min="1" max="100" value="20" class="form-control"></div>
+        <div class="col-md-4"><label for="meta-diaria" class="form-label">Meta diária (opcional)</label><input id="meta-diaria" type="number" min="1" max="500" class="form-control"></div>
+      </div><div id="resumo-final" class="wizard-resumo mt-4"></div>
+    </section>
+    <div class="wizard-acoes"><button type="button" class="btn btn-link" id="btn-voltar" hidden>Voltar</button><div class="ms-auto"><button type="button" class="btn btn-outline-primary" id="btn-proximo">Próximo</button><button type="submit" class="btn btn-premium" id="btn-criar" hidden>{{ 'Salvar alterações' if edital else 'Criar edital' }}</button></div></div>
+  </form>
 </div>
-
-<script type="application/json" id="wizard-catalogo">{{ catalogo | tojson }}</script>
+<script type="application/json" id="wizard-catalogo">{{ catalogo|tojson }}</script>
+<script type="application/json" id="wizard-modelos">{{ modelos|tojson }}</script>
+<script type="application/json" id="wizard-inicial">{{ (edital or {})|tojson }}</script>
 {% endblock %}
-
-{% block scripts %}
-<script src="{{ url_for('static', filename='js/edital_wizard.js') }}"></script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/filtros_questoes.js') }}"></script><script src="{{ url_for('static', filename='js/edital_wizard.js') }}"></script>{% endblock %}

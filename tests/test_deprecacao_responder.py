@@ -35,7 +35,6 @@ class TestDeprecacaoResponder(unittest.TestCase):
         for handler in list(logger.handlers):
             logger.removeHandler(handler)
             handler.close()
-        logger._gabaritei_configurado = False
         logger.propagate = True
 
     def test_registra_somente_timestamp_rota_e_status(self):
@@ -62,6 +61,14 @@ class TestDeprecacaoResponder(unittest.TestCase):
         self.assertIsNone(response.headers.get('Deprecation'))
         arquivo = Path(self.temp_dir.name) / 'endpoints_legados.log'
         self.assertFalse(arquivo.exists())
+
+    def test_configuracao_nao_duplica_handler(self):
+        app_module._configurar_log_endpoint_legado()
+        app_module._configurar_log_endpoint_legado()
+        esperado = str(Path(self.temp_dir.name) / 'endpoints_legados.log')
+        handlers = [h for h in app_module._legacy_logger.handlers
+                    if os.path.realpath(getattr(h, 'baseFilename', '')) == os.path.realpath(esperado)]
+        self.assertEqual(len(handlers), 1)
 
 
 if __name__ == '__main__':

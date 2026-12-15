@@ -1,102 +1,23 @@
 {% extends 'base_aluno.html' %}
 {% import 'macros/ui_components.html' as ui %}
-
-{% block content %}
-<!-- CSS Específico apenas para ajustes pontuais -->
-<link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_editais.css') }}">
-
-<div class="container py-4">
-    <!-- Cabeçalho Principal -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-5 gap-3 animate-premium-up">
-        <div>
-            <h2 class="fw-bold mb-1" style="color: var(--texto-principal);">
-                <i class="bi bi-bullseye text-primary me-2"></i> Edital em Questão
-            </h2>
-            <p class="text-muted small mb-0">
-                Monte seu ciclo automatizado e estude com inteligência.
-                <a href="/aluno/tutoriais#content-manual" class="ms-2 text-primary text-decoration-none fw-bold">
-                    <i class="bi bi-info-circle me-1"></i> Ver Guia do Edital
-                </a>
-            </p>
-        </div>
-        
-        {# Botão persistente para facilitar a criação de novos ciclos a qualquer momento #}
-        {{ ui.render_page_action('Criar Novo Edital', icon='plus-lg', href=url_for('edital.novo_edital')) }}
-    </div>
-
-    <!-- Seção de Editais Ativos -->
-    <div class="premium-grid">
-        {% if editais %}
-            {% for e in editais %}
-                {% set estado_edital = e.status or 'ativo' %}
-                {% set rotulos_estado = {
-                    'ativo': 'Ativo',
-                    'pausado': 'Pausado',
-                    'concluido': 'Concluído',
-                    'arquivado': 'Arquivado'
-                } %}
-                {% set cores_estado = {
-                    'ativo': 'primary',
-                    'pausado': 'warning',
-                    'concluido': 'success',
-                    'arquivado': 'secondary'
-                } %}
-                {% call ui.render_card_base(
-                    title=e.titulo,
-                    meta='Criado em: ' ~ e.criado_em[:10],
-                    badge_text=rotulos_estado.get(estado_edital, estado_edital|capitalize),
-                    badge_class=cores_estado.get(estado_edital, 'primary'),
-                    delay=loop.index0
-                ) %}
-                    <div class="premium-tool-group">
-                        <a href="{{ url_for('edital.estudar_edital', id_edital=e.id_edital) }}" class="btn-premium-action flex-grow-1 text-decoration-none">
-                            <i class="bi bi-play-fill"></i> Continuar Ciclo
-                        </a>
-                        
-                        <a href="{{ url_for('edital.dashboard_edital', id_edital=e.id_edital) }}" class="premium-btn-icon" title="Estatísticas">
-                            <i class="bi bi-bar-chart-fill"></i>
-                        </a>
-
-                        <form method="POST" action="{{ url_for('edital.excluir_edital', id_edital=e.id_edital) }}" class="m-0">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="button" class="premium-btn-icon premium-btn-danger border-0" 
-                                    title="Excluir" onclick="verificarExclusaoEdital(this)">
-                                <i class="bi bi-trash-fill"></i>
-                            </button>
-                        </form>
-                    </div>
-                {% endcall %}
-            {% endfor %}
-        {% else %}
-            {# Removido o botão de configuração daqui para evitar redundância com o topo #}
-            {{ ui.render_empty_state(
-                icon='bullseye',
-                title='Nenhum edital ativo',
-                description='Você ainda não configurou seu plano de estudos. Selecione os assuntos do edital e deixe o Gabaritei organizar seu ciclo.',
-                btn_text='Montar meu primeiro edital',
-                btn_target=url_for('edital.novo_edital')
-            ) }}
-        {% endif %}
-    </div>
-</div>
-
+{% block content %}<link rel="stylesheet" href="{{ url_for('static',filename='css/aluno_editais.css') }}">
+<div class="container py-4" id="lista-editais" data-csrf="{{ csrf_token() }}"><div class="d-flex justify-content-between align-items-center mb-4"><div><h2>Edital em Questões</h2><p class="text-muted">Ciclos adaptativos baseados no edital e no seu histórico.</p></div>{{ ui.render_page_action('Criar Novo Edital',icon='plus-lg',href=url_for('edital.novo_edital')) }}</div>
+{% if modo_compatibilidade %}<div class="alert alert-warning" role="alert"><strong>Modo de compatibilidade.</strong> Este banco ainda não possui as migrations do Edital v2. Seus editais continuam visíveis, mas as métricas e os recursos adaptativos ficarão indisponíveis até a aplicação em desenvolvimento/teste.</div>{% endif %}
+<div class="premium-grid">{% for e in editais %}<article class="card rounded-4 border-0 shadow-sm"><div class="card-body p-4">
+  <div class="d-flex justify-content-between"><h4>{{ e.titulo }}</h4><span class="badge text-bg-{{ 'success' if e.status == 'ativo' else 'secondary' }}">{{ e.status|capitalize }}</span></div>
+  <p class="text-muted small">Criado em {{ e.criado_em[:10] }} · Ciclo {{ e.numero_ciclo }}</p>
+  {% for b in e.riscos_eliminacao %}<p class="small text-{{ 'danger' if b.risco == 'vermelho' else 'warning' }}">Risco de eliminação: {{ b.nome }} (mínimo {{ b.nota_minima_pct }}%)</p>{% endfor %}
+  {% if e.compatibilidade %}<p class="text-warning small mb-3">Métricas do Edital v2 indisponíveis neste banco.</p>{% else %}<div class="row text-center mb-3"><div class="col-6"><strong>{{ e.progresso_ciclo }}%</strong><span class="d-block small text-muted">do ciclo</span></div><div class="col-6"><strong>{{ e.nota_projetada }}%</strong><span class="d-block small text-muted">se a prova fosse hoje</span></div></div>
+  <div class="progress mb-3"><div class="progress-bar" data-bar-width="{{ e.progresso_ciclo }}"></div></div>{% endif %}
+  <div class="d-flex flex-wrap gap-2"><a class="btn btn-premium flex-grow-1" href="{{ url_for('edital.estudar_edital',id_edital=e.id_edital) }}">Continuar</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('edital.dashboard_edital',id_edital=e.id_edital) }}" title="Estatísticas"><i class="bi bi-bar-chart"></i></a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('edital.editar_edital',id_edital=e.id_edital) }}" title="Editar"><i class="bi bi-pencil"></i></a>
+    <button class="btn btn-outline-secondary" data-duplicar="{{ e.id_edital }}" title="Duplicar"><i class="bi bi-copy"></i></button>
+    {% if e.status != 'arquivado' %}<button class="btn btn-outline-secondary" data-status="{{ 'ativo' if e.status == 'pausado' else 'pausado' }}" data-edital="{{ e.id_edital }}">{{ 'Retomar' if e.status == 'pausado' else 'Pausar' }}</button>
+    <button class="btn btn-outline-secondary" data-status="arquivado" data-edital="{{ e.id_edital }}">Arquivar</button>{% else %}<button class="btn btn-outline-secondary" data-status="ativo" data-edital="{{ e.id_edital }}">Desarquivar</button>{% endif %}
+    <form method="post" action="{{ url_for('edital.excluir_edital',id_edital=e.id_edital) }}" onsubmit="return confirm('Excluir este edital?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger" title="Excluir"><i class="bi bi-trash"></i></button></form>
+  </div></div></article>{% else %}{{ ui.render_empty_state(icon='bullseye',title='Nenhum edital',description='Configure seu primeiro ciclo adaptativo.',btn_text='Montar meu primeiro edital',btn_target=url_for('edital.novo_edital')) }}{% endfor %}</div></div>
 {% endblock %}
-
-{% block scripts %}
-<!-- Script de Lógica do Edital (Original Recuperado) -->
-<script src="{{ url_for('static', filename='js/edital_premium.js') }}"></script>
-<script>
-    function verificarExclusaoEdital(btn) {
-        confirmarAcao({
-            title: 'Excluir Edital?',
-            text: 'Tem certeza que deseja apagar este ciclo de estudos?',
-            tipo: 'danger',
-            confirmButtonText: 'Sim, excluir'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                btn.closest('form').submit();
-            }
-        });
-    }
-</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/progresso.js') }}"></script><script>
+document.getElementById('lista-editais')?.addEventListener('click',async e=>{const b=e.target.closest('[data-status],[data-duplicar]');if(!b)return;b.disabled=true;const id=b.dataset.edital||b.dataset.duplicar;const url=b.dataset.duplicar?`/aluno/editais/${id}/duplicar`:`/aluno/editais/${id}/status`;try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.getElementById('lista-editais').dataset.csrf},body:JSON.stringify(b.dataset.status?{status:b.dataset.status}:{})});const d=await r.json();if(!r.ok||!d.sucesso)throw new Error(d.erro||'Operação não concluída.');location.reload();}catch(err){alert(err.message);b.disabled=false;}});
+</script>{% endblock %}

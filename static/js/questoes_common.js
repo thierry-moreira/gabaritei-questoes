@@ -356,12 +356,11 @@ function initQuestoes() {
         }
     });
 
-    // Listener para carregar comentários ao expandir o collapse
-    document.querySelectorAll('.collapse[id^="comentarios-"]').forEach(collapseEl => {
-        collapseEl.addEventListener('show.bs.collapse', function () {
-            const idQuestao = this.id.replace('comentarios-', '');
-            carregarComentarios(idQuestao);
-        });
+    // Carregar comentários também em questões inseridas depois no DOM.
+    document.addEventListener('show.bs.collapse', function (e) {
+        const collapseEl = e.target.closest('.collapse[id^="comentarios-"]');
+        if (!collapseEl) return;
+        carregarComentarios(collapseEl.id.replace('comentarios-', ''));
     });
 
     // Denunciar comentário (🚩) — moderação humana: a denúncia chega ao painel
@@ -423,13 +422,14 @@ function initQuestoes() {
         });
     });
 
-    // Enviar comentário
-    document.querySelectorAll('.form-enviar-comentario').forEach(form => {
-        form.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const idQuestao = this.getAttribute('data-questao-id');
-            const inputTexto = this.querySelector('input[name="texto_comentario"]');
-            const btnSubmit = this.querySelector('button[type="submit"]');
+    // Enviar comentário (inclusive em parciais inseridos via fetch)
+    document.addEventListener('submit', function (e) {
+        const form = e.target.closest('.form-enviar-comentario');
+        if (!form) return;
+        e.preventDefault();
+            const idQuestao = form.getAttribute('data-questao-id');
+            const inputTexto = form.querySelector('input[name="texto_comentario"]');
+            const btnSubmit = form.querySelector('button[type="submit"]');
             const texto = inputTexto.value.trim();
 
             if (!texto) return;
@@ -473,7 +473,6 @@ function initQuestoes() {
                     btnSubmit.disabled = false;
                     btnSubmit.innerHTML = 'Enviar';
                 });
-        });
     });
     // Responder questão
     document.querySelectorAll('.form-resposta').forEach(form => {

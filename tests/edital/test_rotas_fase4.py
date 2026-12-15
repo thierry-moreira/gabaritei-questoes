@@ -1,511 +1,145 @@
-"""Testes das rotas da Fase 4: sessão de estudo e dashboard."""
-
 import os
-import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-
-os.environ.setdefault('FLASK_SECRET_KEY', 'teste-edital-fase-4-rotas')
-
+os.environ.setdefault("FLASK_SECRET_KEY", "teste-edital-v2")
 from app import app
+from services import edital_service
 from repositories.edital_repo import MigracaoEditalPendente
-from services.edital_service import (
-    DadosEditalInvalidos,
-    EditalNaoEncontrado,
-    QuestaoNaoEncontrada,
-)
 
 
-def _usuario_aluno():
-    usuario = MagicMock()
-    usuario.is_authenticated = True
-    usuario.role = 'aluno'
-    usuario.id = 123
-    usuario.tema = 'dark'
-    usuario.is_premium = False
-    usuario.nome = 'Aluno Teste'
-    return usuario
+def usuario():
+    u = MagicMock(); u.is_authenticated = True; u.role = "aluno"; u.id = 123; u.tema = "dark"; u.nome = "Aluno"; u.is_premium = False
+    return u
 
 
-def _questao(id_questao=11, enunciado='Pergunta 1?'):
-    return {
-        'questao': {
-            'id_questao': id_questao,
-            'id_materia': 1,
-            'id_topico': 10,
-            'nome_materia': 'Língua Portuguesa',
-            'nome_topico': 'Crase',
-            'enunciado': enunciado,
-            'texto_base': None,
-            'titulo_referencia': None,
-            'url_imagem': None,
-        },
-        'alternativas': [
-            {'id_alternativa': 1, 'letra': 'A', 'texto_alternativa': 'Certa'},
-            {'id_alternativa': 2, 'letra': 'B', 'texto_alternativa': 'Errada'},
-        ],
-    }
-
-
-def _sessao(itens=None):
-    return {
-        'edital': {'id_edital': 1, 'titulo': 'Edital teste'},
-        'itens': itens
-        if itens is not None
-        else [
-            {'id_questao': 11, 'papel': 'prioridade'},
-            {'id_questao': 12, 'papel': 'revisao'},
-        ],
-        'tamanho_solicitado': 20,
-        'foco': None,
-        'foco_vazio': False,
-        'revisao_forcada': False,
-    }
-
-
-class TestRotaEstudo(unittest.TestCase):
+class RotasBase(unittest.TestCase):
     def setUp(self):
-        app.config['TESTING'] = True
-        app.config['WTF_CSRF_ENABLED'] = False
-        app.config['RATELIMIT_ENABLED'] = False
-        app.config['LOGIN_DISABLED'] = False
+        app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, RATELIMIT_ENABLED=False, LOGIN_DISABLED=False)
         self.client = app.test_client()
+        p1 = patch("app.supabase"); supabase = p1.start(); self.addCleanup(p1.stop)
+        (supabase.table.return_value.select.return_value.eq.return_value.lte.return_value.execute.return_value).count = 0
+        p2 = patch("app.calcular_ofensiva_usuario", return_value=0); p2.start(); self.addCleanup(p2.stop)
 
-        patcher_supabase = patch('app.supabase')
-        mock_supabase = patcher_supabase.start()
-        self.addCleanup(patcher_supabase.stop)
-        (
-            mock_supabase.table.return_value
-            .select.return_value
-            .eq.return_value
-            .lte.return_value
-            .execute.return_value
-        ).count = 0
-        patcher_ofensiva = patch('app.calcular_ofensiva_usuario', return_value=0)
-        patcher_ofensiva.start()
-        self.addCleanup(patcher_ofensiva.stop)
-        patcher_posse = patch(
-            'rotas.edital.edital_service.validar_posse_edital',
-            return_value={'id_edital': 1, 'id_usuario': 123, 'titulo': 'Edital teste'},
-        )
-        patcher_posse.start()
-        self.addCleanup(patcher_posse.stop)
+    def get(self, url):
+        with patch("flask_login.utils._get_user", return_value=usuario()): return self.client.get(url)
 
-    def _get(self, url):
-        with patch(
-            'flask_login.utils._get_user', return_value=_usuario_aluno()
-        ):
-            return self.client.get(url)
-
-    def _post(self, url, **kwargs):
-        with patch(
-            'flask_login.utils._get_user', return_value=_usuario_aluno()
-        ):
-            return self.client.post(url, **kwargs)
-
-    def test_estudar_monta_sessao_e_renderiza_questao(self):
-        with patch(
-            'rotas.edital.edital_service.montar_sessao',
-            return_value=_sessao(),
-        ) as montar, patch(
-            'rotas.edital.edital_service.obter_questao_estudo',
-            return_value=_questao(),
-        ):
-            resposta = self._get('/aluno/editais/estudar/1')
-
-        self.assertEqual(resposta.status_code, 200)
-        html = resposta.get_data(as_text=True)
-        self.assertIn('Pergunta 1?', html)
-        self.assertIn('Questão 1 de 2', html)
-        self.assertIn('Prioridade', html)
-        montar.assert_called_once()
-
-        with self.client.session_transaction() as sessao_flask:
-            dados = sessao_flask['edital_sessao_estudo_1']
-            self.assertEqual(
-                dados['itens'],
-                [[11, 'prioridade'], [12, 'revisao']],
-            )
-            self.assertNotIn('enunciado', dados)
-
-    def test_estudar_pula_questao_indisponivel(self):
-        with patch(
-            'rotas.edital.edital_service.montar_sessao',
-            return_value=_sessao(),
-        ), patch(
-            'rotas.edital.edital_service.obter_questao_estudo',
-            side_effect=[
-                QuestaoNaoEncontrada('sumiu'),
-                _questao(12, 'Pergunta 2?'),
-            ],
-        ):
-            resposta = self._get('/aluno/editais/estudar/1')
-
-        self.assertEqual(resposta.status_code, 200)
-        self.assertIn('Pergunta 2?', resposta.get_data(as_text=True))
-
-        with self.client.session_transaction() as sessao_flask:
-            self.assertEqual(
-                sessao_flask['edital_sessao_estudo_1']['posicao'], 1
-            )
-
-    def test_estudar_sem_questoes_mostra_estado_vazio(self):
-        with patch(
-            'rotas.edital.edital_service.montar_sessao',
-            return_value=_sessao([]),
-        ) as montar:
-            resposta = self._get('/aluno/editais/estudar/1')
-            segunda = self._get('/aluno/editais/estudar/1')
-
-        self.assertEqual(resposta.status_code, 200)
-        self.assertIn(
-            'Nenhuma questão disponível',
-            resposta.get_data(as_text=True),
-        )
-        self.assertNotIn('Questão 1 de 0', resposta.get_data(as_text=True))
-        self.assertEqual(segunda.status_code, 200)
-        montar.assert_called_once()
-
-    def test_estudar_com_migracao_pendente_redireciona(self):
-        with patch(
-            'rotas.edital.edital_service.montar_sessao',
-            side_effect=MigracaoEditalPendente('migration ausente'),
-        ):
-            resposta = self._get('/aluno/editais/estudar/1')
-
-        self.assertEqual(resposta.status_code, 302)
-        self.assertTrue(resposta.headers['Location'].endswith('/aluno/editais'))
-
-    def test_estudar_com_edital_de_outro_aluno_redireciona(self):
-        with patch(
-            'rotas.edital.edital_service.validar_posse_edital',
-            side_effect=EditalNaoEncontrado('sem permissão'),
-        ) as validar, patch(
-            'rotas.edital.edital_service.montar_sessao'
-        ) as montar:
-            resposta = self._get('/aluno/editais/estudar/1')
-
-        self.assertEqual(resposta.status_code, 302)
-        self.assertTrue(resposta.headers['Location'].endswith('/aluno/editais'))
-        validar.assert_called_once_with(1, 123)
-        montar.assert_not_called()
-
-    def test_estudar_sessao_concluida_revalida_posse(self):
-        with self.client.session_transaction() as sessao_flask:
-            sessao_flask['edital_sessao_estudo_1'] = {
-                'id_edital': 1,
-                'titulo': 'Edital antigo',
-                'itens': [[11, 'prioridade']],
-                'posicao': 1,
-                'foco': None,
-                'tamanho_solicitado': 20,
-                'revisao_forcada': False,
-                'foco_vazio': False,
-            }
-
-        with patch(
-            'rotas.edital.edital_service.validar_posse_edital',
-            side_effect=EditalNaoEncontrado('edital removido'),
-        ) as validar:
-            resposta = self._get('/aluno/editais/estudar/1')
-
-        self.assertEqual(resposta.status_code, 302)
-        validar.assert_called_once_with(1, 123)
+    def post(self, url, **kw):
+        with patch("flask_login.utils._get_user", return_value=usuario()): return self.client.post(url, **kw)
 
 
-class TestRotaResponder(unittest.TestCase):
-    def setUp(self):
-        app.config['TESTING'] = True
-        app.config['WTF_CSRF_ENABLED'] = False
-        app.config['RATELIMIT_ENABLED'] = False
-        app.config['LOGIN_DISABLED'] = False
-        self.client = app.test_client()
+class EstudoRoutesTest(RotasBase):
+    def test_proxima_devolve_parcial_sem_gabarito(self):
+        resultado = {"sucesso": True, "estado_vazio": False, "questao": {"id_questao": 1, "id_materia": 1, "id_topico": 2,
+            "enunciado": "P?", "nome_materia": "M", "nome_topico": "T", "texto_base": None, "titulo_referencia": None,
+            "url_imagem": None}, "alternativas": [{"id_alternativa": 3, "letra": "A", "texto_alternativa": "A"}],
+            "categoria": "prioridade", "motivo": {"importancia": .2, "dominio": .5, "dias_sem_estudar": None, "erros_pendentes": 0},
+            "progresso_ciclo": 10, "progresso_sessao": 0, "numero_ciclo": 1}
+        with patch("rotas.edital.edital_service.proxima_questao", return_value=resultado):
+            r = self.post("/aluno/editais/10/proxima", json={"tamanho_sessao": 20, "ultimos_topicos": []})
+        self.assertEqual(r.status_code, 200); corpo = r.get_json()
+        self.assertIn("Por que esta questão?", corpo["html"]); self.assertNotIn("data-correta", corpo["html"])
+        self.assertNotIn("resposta_correta", corpo["questao"])
 
-        patcher_supabase = patch('app.supabase')
-        patcher_supabase.start()
-        self.addCleanup(patcher_supabase.stop)
-        patcher_ofensiva = patch('app.calcular_ofensiva_usuario', return_value=0)
-        patcher_ofensiva.start()
-        self.addCleanup(patcher_ofensiva.stop)
-        patcher_posse = patch(
-            'rotas.edital.edital_service.validar_posse_edital',
-            return_value={'id_edital': 1, 'id_usuario': 123, 'titulo': 'Edital teste'},
-        )
-        patcher_posse.start()
-        self.addCleanup(patcher_posse.stop)
+    def test_proxima_estado_vazio(self):
+        with patch("rotas.edital.edital_service.proxima_questao", return_value={"sucesso": True, "estado_vazio": True, "mensagem": "Sem pool"}):
+            r = self.post("/aluno/editais/10/proxima", json={})
+        self.assertTrue(r.get_json()["estado_vazio"])
 
-    def _post(self, url, **kwargs):
-        with patch(
-            'flask_login.utils._get_user', return_value=_usuario_aluno()
-        ):
-            return self.client.post(url, **kwargs)
+    def test_proxima_valida_historico(self):
+        r = self.post("/aluno/editais/10/proxima", json={"ultimos_topicos": list(range(31))})
+        self.assertEqual(r.status_code, 400)
 
-    def _preparar_sessao(self):
-        with self.client.session_transaction() as sessao_flask:
-            sessao_flask['edital_sessao_estudo_1'] = {
-                'id_edital': 1,
-                'titulo': 'Edital teste',
-                'itens': [[11, 'prioridade'], [12, 'revisao']],
-                'posicao': 0,
-                'foco': None,
-                'tamanho_solicitado': 20,
-                'revisao_forcada': False,
-                'foco_vazio': False,
-            }
+    def test_responder_contrato_completo(self):
+        retorno = {"sucesso": True, "correta": True, "letra_correta": "A", "comentario": "Sem comentário.",
+            "progresso_sessao": 25, "progresso_ciclo": 50, "ciclo_avancou": False}
+        with patch("rotas.edital.edital_service.responder_questao", return_value=retorno) as responder:
+            r = self.post("/aluno/editais/responder", json={"id_edital": 10, "id_questao": 1, "alternativa": "A",
+                "request_id": "550e8400-e29b-41d4-a716-446655440000", "tempo_ms": 1000})
+        self.assertEqual(r.status_code, 200); self.assertEqual(r.get_json()["progresso_ciclo"], 50)
+        self.assertEqual(responder.call_args.kwargs["tempo_resposta_ms"], 1000)
 
-    def test_responder_devolve_proxima_url_e_avanca_fila(self):
-        self._preparar_sessao()
-        with patch(
-            'rotas.edital.edital_service.responder_questao',
-            return_value={
-                'sucesso': True,
-                'id_questao': 11,
-                'correta': True,
-                'letra_correta': 'A',
-                'comentario': 'Muito bem.',
-                'duplicada': False,
-            },
-        ):
-            resposta = self._post(
-                '/aluno/editais/responder',
-                json={
-                    'id_edital': 1,
-                    'id_questao': 11,
-                    'posicao': 0,
-                    'alternativa': 'A',
-                    'request_id': '550e8400-e29b-41d4-a716-446655440000',
-                    'tempo_resposta_ms': 1200,
-                },
-            )
+    def test_sem_autenticacao_redireciona(self):
+        r = self.client.get("/aluno/editais/estudar/10")
+        self.assertEqual(r.status_code, 302)
 
-        self.assertEqual(resposta.status_code, 200)
-        corpo = resposta.get_json()
-        self.assertTrue(corpo['sucesso'])
-        self.assertTrue(corpo['proxima_url'].endswith('/estudar/1?pos=1'))
+    def test_edital_alheio_api_devolve_404(self):
+        with patch("rotas.edital.edital_service.proxima_questao", side_effect=edital_service.EditalNaoEncontrado("sem posse")):
+            r = self.post("/aluno/editais/10/proxima", json={})
+        self.assertEqual(r.status_code, 404); self.assertFalse(r.get_json()["sucesso"])
 
-        with self.client.session_transaction() as sessao_flask:
-            self.assertEqual(
-                sessao_flask['edital_sessao_estudo_1']['posicao'], 1
-            )
-
-    def test_responder_json_invalido_devolve_400(self):
-        resposta = self._post(
-            '/aluno/editais/responder',
-            data='isto não é json',
-            content_type='text/plain',
-        )
-
-        self.assertEqual(resposta.status_code, 400)
-        self.assertFalse(resposta.get_json()['sucesso'])
-
-    def test_responder_rejeita_posicao_que_nao_corresponde_a_questao(self):
-        self._preparar_sessao()
-        with patch(
-            'rotas.edital.edital_service.responder_questao'
-        ) as responder:
-            resposta = self._post(
-                '/aluno/editais/responder',
-                json={
-                    'id_edital': 1,
-                    'id_questao': 11,
-                    'posicao': 1,
-                    'alternativa': 'A',
-                },
-            )
-
-        self.assertEqual(resposta.status_code, 409)
-        responder.assert_not_called()
-
-    def test_responder_alternativa_invalida_devolve_400(self):
-        with patch(
-            'rotas.edital.edital_service.responder_questao',
-            side_effect=DadosEditalInvalidos('alternativa inválida'),
-        ):
-            resposta = self._post(
-                '/aluno/editais/responder',
-                json={'id_edital': 1, 'id_questao': 11, 'alternativa': 'Z'},
-            )
-
-        self.assertEqual(resposta.status_code, 400)
-
-    def test_responder_edital_sem_permissao_devolve_403(self):
-        with patch(
-            'rotas.edital.edital_service.responder_questao',
-            side_effect=EditalNaoEncontrado('sem permissão'),
-        ):
-            resposta = self._post(
-                '/aluno/editais/responder',
-                json={'id_edital': 1, 'id_questao': 11, 'alternativa': 'A'},
-            )
-
-        self.assertEqual(resposta.status_code, 403)
-
-    def test_responder_questao_indisponivel_devolve_404(self):
-        with patch(
-            'rotas.edital.edital_service.responder_questao',
-            side_effect=QuestaoNaoEncontrada('sumiu'),
-        ):
-            resposta = self._post(
-                '/aluno/editais/responder',
-                json={'id_edital': 1, 'id_questao': 11, 'alternativa': 'A'},
-            )
-
-        self.assertEqual(resposta.status_code, 404)
-
-    def test_responder_migracao_pendente_devolve_503(self):
-        with patch(
-            'rotas.edital.edital_service.responder_questao',
-            side_effect=MigracaoEditalPendente('migration ausente'),
-        ):
-            resposta = self._post(
-                '/aluno/editais/responder',
-                json={'id_edital': 1, 'id_questao': 11, 'alternativa': 'A'},
-            )
-
-        self.assertEqual(resposta.status_code, 503)
-        self.assertEqual(resposta.get_json()['codigo'], 'migracao_pendente')
+    def test_csrf_ausente_e_rejeitado(self):
+        app.config["WTF_CSRF_ENABLED"] = True
+        with patch("flask_login.utils._get_user", return_value=usuario()), patch("rotas.edital.edital_service.responder_questao") as responder:
+            r = self.client.post("/aluno/editais/responder", json={"id_edital": 10, "id_questao": 1})
+        self.assertEqual(r.status_code, 400); responder.assert_not_called()
 
 
-class TestRotaDashboard(unittest.TestCase):
-    def setUp(self):
-        app.config['TESTING'] = True
-        app.config['WTF_CSRF_ENABLED'] = False
-        app.config['RATELIMIT_ENABLED'] = False
-        app.config['LOGIN_DISABLED'] = False
-        self.client = app.test_client()
+class RotasCatalogoTest(RotasBase):
+    def test_criar_retorna_201(self):
+        with patch("rotas.edital.edital_service.criar_edital", return_value={"id_edital": 9, "titulo": "Novo"}):
+            r = self.post("/aluno/editais/criar", json={"titulo": "Novo", "materias": []})
+        self.assertEqual(r.status_code, 201); self.assertEqual(r.get_json()["id_edital"], 9)
 
-        patcher_supabase = patch('app.supabase')
-        mock_supabase = patcher_supabase.start()
-        self.addCleanup(patcher_supabase.stop)
-        (
-            mock_supabase.table.return_value
-            .select.return_value
-            .eq.return_value
-            .lte.return_value
-            .execute.return_value
-        ).count = 0
-        patcher_ofensiva = patch('app.calcular_ofensiva_usuario', return_value=0)
-        patcher_ofensiva.start()
-        self.addCleanup(patcher_ofensiva.stop)
+    def test_editar_sem_recriar(self):
+        with patch("rotas.edital.edital_service.editar_edital", return_value={"id_edital": 9}) as editar:
+            r = self.post("/aluno/editais/9/editar", json={"titulo": "Editado"})
+        self.assertEqual(r.status_code, 200); self.assertEqual(editar.call_args.args[0], 9)
 
-    def _get(self, url):
-        with patch(
-            'flask_login.utils._get_user', return_value=_usuario_aluno()
-        ):
-            return self.client.get(url)
+    def test_status_e_duplicar(self):
+        with patch("rotas.edital.edital_service.atualizar_status", return_value={"sucesso": True, "status": "pausado"}):
+            r = self.post("/aluno/editais/9/status", json={"status": "pausado"})
+        self.assertEqual(r.status_code, 200)
+        with patch("rotas.edital.edital_service.duplicar_edital", return_value={"id_edital": 10}):
+            r = self.post("/aluno/editais/9/duplicar", json={})
+        self.assertEqual(r.status_code, 201)
 
-    def _dashboard(self):
-        return {
-            'edital': {
-                'id_edital': 1,
-                'titulo': 'Edital teste',
-                'data_prova': None,
-            },
-            'geral': {
-                'estado': 'em_andamento',
-                'taxa': 50,
-                'acertadas': 5,
-                'tentativas': 10,
-                'percentual_concluido': 25,
-                'resolvidas': 10,
-                'total_questoes': 40,
-                'topicos_dominados': 1,
-                'topicos_total': 2,
-                'topicos_banco_esgotado': 0,
-                'dias_sem_estudar': 0,
-            },
-            'materias': [],
-            'topicos': [],
-            'ranking': [],
-            'banca_alvo_id': None,
-            'banca_nome': None,
-            'plano': {
-                'total_vagas': 20,
-                'total_cotas': 10,
-                'materias': [],
-            },
-            'pontos_atencao': [],
-        }
+    def test_modelos_publicados(self):
+        with patch("rotas.edital.edital_service.listar_modelos", return_value=[{"id_modelo": 1, "titulo": "Fictício"}]):
+            r = self.get("/api/editais/modelos")
+        self.assertEqual(r.get_json()["modelos"][0]["titulo"], "Fictício")
 
-    def test_dashboard_renderiza_painel_e_plano(self):
-        with patch(
-            'rotas.edital.edital_service.obter_dashboard',
-            return_value=self._dashboard(),
-        ):
-            resposta = self._get('/aluno/editais/dashboard/1')
-
-        self.assertEqual(resposta.status_code, 200)
-        html = resposta.get_data(as_text=True)
-        self.assertIn('Raio-X do Edital', html)
-        self.assertIn('50%', html)
-        self.assertIn('10 de 20 vagas preenchidas', html)
-
-    def test_dashboard_renderiza_materia_topico_e_prioridade(self):
-        dados = self._dashboard()
-        materia = {
-            'id_edital_materia': 2,
-            'id_materia': 1,
-            'nome_materia': 'Português',
-            'estado': 'banco_esgotado',
-            'taxa': 50,
-            'resolvidas': 10,
-            'total_questoes': 20,
-            'cobertura': 50,
-            'topicos_dominados': 1,
-            'topicos_banco_esgotado': 0,
-            'importancia': 60,
-            'concluida': False,
-            'cota': 8,
-        }
-        topico = {
-            'id_edital_materia': 2,
-            'id_materia': 1,
-            'id_topico': 10,
-            'nome_materia': 'Português',
-            'nome_topico': 'Crase',
-            'estado': 'dominado',
-            'taxa': 80,
-            'resolvidas': 10,
-            'total_questoes': 10,
-            'cobertura': 100,
-            'meta': 20,
-            'importancia': 45,
-            'origem_peso': 'inferido',
-            'rotulo_prioridade': 'media',
-        }
-        dados['materias'] = [materia]
-        dados['topicos'] = [topico]
-        dados['ranking'] = [topico]
-        dados['plano']['materias'] = [materia]
-        dados['pontos_atencao'] = [topico]
-
-        with patch(
-            'rotas.edital.edital_service.obter_dashboard',
-            return_value=dados,
-        ):
-            resposta = self._get('/aluno/editais/dashboard/1')
-
-        self.assertEqual(resposta.status_code, 200)
-        html = resposta.get_data(as_text=True)
-        self.assertIn('Banco esgotado', html)
-        self.assertIn('Dominado', html)
-        self.assertIn('Português', html)
-        self.assertIn('Crase', html)
-        self.assertIn('Focar', html)
-        self.assertIn('Revisar', html)
-
-    def test_dashboard_com_migracao_pendente_redireciona(self):
-        with patch(
-            'rotas.edital.edital_service.obter_dashboard',
-            side_effect=MigracaoEditalPendente('migration ausente'),
-        ):
-            resposta = self._get('/aluno/editais/dashboard/1')
-
-        self.assertEqual(resposta.status_code, 302)
-        self.assertTrue(resposta.headers['Location'].endswith('/aluno/editais'))
+    def test_preview_usa_endpoint(self):
+        with patch("rotas.edital.edital_service.previsualizar_importancia", return_value={"materias": {"1": 100.0}, "topicos": {}}):
+            r = self.post("/aluno/editais/previsualizar-importancia", json={"materias": [{"id_materia": 1, "topicos": [1]}]})
+        self.assertEqual(r.status_code, 200)
 
 
-if __name__ == '__main__':
-    unittest.main()
+class MapaRoutesTest(unittest.TestCase):
+    def test_rotas_obrigatorias_existem(self):
+        regras = {str(r) for r in app.url_map.iter_rules()}
+        esperadas = {"/aluno/editais/<int:id_edital>/editar", "/aluno/editais/<int:id_edital>/proxima",
+            "/aluno/editais/<int:id_edital>/api/estatisticas", "/aluno/editais/<int:id_edital>/status",
+            "/aluno/editais/<int:id_edital>/reiniciar-ciclo", "/aluno/editais/<int:id_edital>/duplicar",
+            "/api/editais/modelos", "/aluno/editais/novo-de-modelo/<int:id_modelo>", "/aluno/editais/importar-texto"}
+        self.assertTrue(esperadas.issubset(regras))
+
+
+class CompatibilidadeRoutesTest(RotasBase):
+    def test_listagem_abre_com_fallback_e_aviso(self):
+        edital = {"id_edital": 1, "titulo": "Legado", "status": "ativo", "numero_ciclo": 1,
+            "criado_em": "2026-01-01", "compatibilidade": True, "nota_projetada": None,
+            "progresso_ciclo": None, "riscos_eliminacao": []}
+        editais = edital_service.ListaEditais([edital], compatibilidade=True)
+        with patch("rotas.edital.edital_service.listar_editais", return_value=editais):
+            r = self.get("/aluno/editais")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        self.assertIn("Modo de compatibilidade", html)
+        self.assertNotIn("migracao_pendente", html)
+
+    def test_listagem_vazia_tambem_exibe_modo_compatibilidade(self):
+        editais = edital_service.ListaEditais(compatibilidade=True)
+        with patch("rotas.edital.edital_service.listar_editais", return_value=editais):
+            r = self.get("/aluno/editais")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Modo de compatibilidade", r.get_data(as_text=True))
+
+    def test_get_html_sem_rpc_redireciona_em_vez_de_json(self):
+        with patch("rotas.edital.edital_service.obter_dados_wizard", side_effect=MigracaoEditalPendente("RPC ausente")):
+            r = self.get("/aluno/editais/novo")
+        self.assertEqual(r.status_code, 302)
+        self.assertNotIn(b"migracao_pendente", r.data)
+
+
+if __name__ == "__main__": unittest.main()

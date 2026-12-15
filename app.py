@@ -93,11 +93,15 @@ _legacy_logger.setLevel(logging.INFO)
 
 def _configurar_log_endpoint_legado():
     """Configura o arquivo somente na primeira chamada do endpoint legado."""
-    if getattr(_legacy_logger, '_gabaritei_configurado', False):
+    arquivo = diretorio_local() / 'endpoints_legados.log'
+    caminho = os.path.realpath(arquivo)
+    if any(
+        isinstance(handler, RotatingFileHandler)
+        and os.path.realpath(handler.baseFilename) == caminho
+        for handler in _legacy_logger.handlers
+    ):
         return
-    _legacy_logger._gabaritei_configurado = True
     try:
-        arquivo = diretorio_local() / 'endpoints_legados.log'
         handler = RotatingFileHandler(
             arquivo,
             maxBytes=1024 * 1024,

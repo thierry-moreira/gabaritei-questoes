@@ -1,30 +1,14 @@
-"""Funções puras do motor adaptativo do Edital em Questões v2.
-
-Este módulo não importa Flask, Supabase nem o repositório. Ele recebe números
-e dicionários já carregados e devolve decisões explicáveis. Os efeitos de
-aleatoriedade e de tempo são injetáveis (`rng` e `agora`) para que os testes
-sejam determinísticos.
-
-Convenções:
-* percentuais são devolvidos em 0..100, como no dashboard atual;
-* pesos manuais usam a mesma escala da incidência (0..100);
-* listas de questões usam `id_questao` como chave;
-* listas de matérias/tópicos aceitam a chave indicada em `chave=`.
-"""
-
+"""Motor puro do Edital em Questões v2 (sem I/O)."""
 from __future__ import annotations
 
 import math
-import random
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from services import edital_config as cfg
 
 
-# ---------------------------------------------------------------------------
-# Utilitários numéricos e de data
-# ---------------------------------------------------------------------------
 def _numero(valor: Any, padrao: float = 0.0) -> float:
     if isinstance(valor, bool) or valor is None:
         return padrao
@@ -32,43 +16,30 @@ def _numero(valor: Any, padrao: float = 0.0) -> float:
         numero = float(valor)
     except (TypeError, ValueError, OverflowError):
         return padrao
-    if not math.isfinite(numero):
-        return padrao
-    return numero
+    return numero if math.isfinite(numero) else padrao
 
 
 def _inteiro(valor: Any, padrao: int = 0) -> int:
     if isinstance(valor, bool) or valor is None:
         return padrao
     try:
-        numero = int(valor)
+        return int(valor)
     except (TypeError, ValueError, OverflowError):
         return padrao
-    return numero
 
 
-def _limitar(valor: float, minimo: float, maximo: float) -> float:
-    return max(minimo, min(maximo, valor))
+def _id(item: Mapping[str, Any]) -> int:
+    return _inteiro(item.get("id_materia", item.get("id")))
 
 
-def _copiar_itens(itens: Iterable[Mapping[str, Any]] | None) -> list[dict]:
-    return [dict(item) for item in (itens or []) if isinstance(item, Mapping)]
-
-
-def percentual(parte: Any, total: Any) -> float:
-    """Percentual de 0 a 100; zero quando o total é desconhecido ou inválido."""
-    total_num = _numero(total)
-    if total_num <= 0:
-        return 0.0
-    parte_num = _limitar(_numero(parte), 0.0, total_num)
-    return round(100.0 * parte_num / total_num, 2)
+def _normalizar(valores: Mapping[int, float]) -> dict[int, float]:
+    total = sum(max(0.0, valor) for valor in valores.values())
+    if total <= 0:
+        return {chave: 1.0 / len(valores) for chave in valores} if valores else {}
+    return {chave: max(0.0, valor) / total for chave, valor in valores.items()}
 
 
 def normalizar_datetime(valor: Any) -> datetime | None:
-    """Converte ISO-8601/datetime em UTC; devolve None quando inválido.
-
-    Datas sem fuso são tratadas como UTC, que é o padrão do banco.
-    """
     if valor is None:
         return None
     if isinstance(valor, datetime):
@@ -88,545 +59,371 @@ def normalizar_datetime(valor: Any) -> datetime | None:
     return data.astimezone(timezone.utc)
 
 
-def _agora_utc(agora: Any = None) -> datetime:
-    return normalizar_datetime(agora) or datetime.now(timezone.utc)
-
-
-# ---------------------------------------------------------------------------
-# Incidência histórica e importância
-# ---------------------------------------------------------------------------
-def share_laplace(
-    contagens: Sequence[Any], alfa: float = cfg.LAPLACE_ALFA
-) -> list[float]:
-    """Participação percentual com suavização de Laplace.
-
-    Fórmula: ``(n_i + alfa) / (soma + alfa * quantidade) * 100``. A suavização
-    evita que tópicos sem questões no banco fiquem com peso zero e permite que
-    um tópico novo ainda seja estudado.
-    """
-    contagens = [max(0.0, _numero(valor)) for valor in (contagens or [])]
-    if not contagens:
-        return []
-
-    alfa = max(0.0, _numero(alfa, cfg.LAPLACE_ALFA))
-    denominador = sum(contagens) + alfa * len(contagens)
-    if denominador <= 0:
-        return [0.0 for _ in contagens]
-    return [round(100.0 * (valor + alfa) / denominador, 2) for valor in contagens]
-
-
-def _peso_manual(valor: Any) -> float:
-    if isinstance(valor, bool) or valor is None:
-        raise ValueError("peso manual inválido")
-    try:
-        numero = float(valor)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError("peso manual inválido") from exc
-    if not math.isfinite(numero) or numero < 0:
-        raise ValueError("peso manual inválido")
-    return numero
-
-
-def normalizar_importancias(
-    itens: Sequence[Mapping[str, Any]],
-    *,
-    chave: str = "id",
-    alfa: float = cfg.LAPLACE_ALFA,
-) -> list[dict]:
-    """Normaliza pesos manuais e incidência em um único grau de 0 a 100.
-
-    Cada item pode trazer `peso_manual` (opcional) e `incidencia` (contagem).
-    Quando o peso manual existe, ele sobrescreve a incidência daquele item.
-    Depois, todos os valores brutos são normalizados para somar 100.
-    """
-    itens = _copiar_itens(itens)
-    if not itens:
-        return []
-
-    contagens = [item.get("incidencia", 0) for item in itens]
-    shares = share_laplace(contagens, alfa)
-    todos_sem_incidencia = all(_numero(valor) <= 0 for valor in contagens)
-
-    brutos: list[float] = []
-    origens: list[str] = []
-    for item, share in zip(itens, shares):
-        manual = item.get("peso_manual")
-        if manual is not None:
-            brutos.append(_peso_manual(manual))
-            origens.append("manual")
-        else:
-            brutos.append(share)
-            origens.append("uniforme" if todos_sem_incidencia else "incidencia")
-
-    total = sum(brutos)
-    if total <= 0:
-        tem_manual = any(item.get("peso_manual") is not None for item in itens)
-        if tem_manual:
-            importancias = [0.0 for _ in itens]
-        else:
-            importancias = [round(100.0 / len(itens), 2) for _ in itens]
-    else:
-        importancias = [round(100.0 * bruto / total, 2) for bruto in brutos]
-        diferenca = round(100.0 - sum(importancias), 2)
-        if abs(diferenca) >= 0.01:
-            maior = max(range(len(importancias)), key=lambda i: importancias[i])
-            importancias[maior] = round(importancias[maior] + diferenca, 2)
-
-    resultado = []
-    for item, share, bruto, origem, importancia in zip(
-        itens, shares, brutos, origens, importancias
-    ):
-        novo = dict(item)
-        novo["incidencia_share"] = share
-        novo["origem_peso"] = origem
-        novo["importancia"] = importancia
-        novo["_bruto_importancia"] = bruto
-        resultado.append(novo)
-    return resultado
-
-
-# ---------------------------------------------------------------------------
-# Revisão espaçada
-# ---------------------------------------------------------------------------
-def situacao_revisao(
-    ultima_tentativa_em: Any,
-    ultima_correta: bool | None,
-    *,
-    agora: Any = None,
-    intervalo_erro_dias: int = cfg.INTERVALO_REVISAO_ERRO_DIAS,
-    intervalo_retencao_dias: int = cfg.INTERVALO_RETENCAO_ACERTO_DIAS,
-) -> dict:
-    """Classifica a última tentativa em `inedita`, `em_dia` ou `revisao`."""
-    data = normalizar_datetime(ultima_tentativa_em)
+def _agora(valor: Any) -> datetime:
+    data = normalizar_datetime(valor)
     if data is None:
-        return {"estado": "inedita", "dias": None, "vencida": False}
+        raise ValueError("agora deve ser informado e válido")
+    return data
 
-    agora_data = _agora_utc(agora)
-    segundos = max(0.0, (agora_data - data).total_seconds())
-    dias = int(segundos // 86400)
 
-    intervalo = (
-        _inteiro(intervalo_retencao_dias, cfg.INTERVALO_RETENCAO_ACERTO_DIAS)
-        if ultima_correta is True
-        else _inteiro(intervalo_erro_dias, cfg.INTERVALO_REVISAO_ERRO_DIAS)
-    )
-    intervalo = max(0, intervalo)
-    vencida = dias >= intervalo
-    return {
-        "estado": "revisao" if vencida else "em_dia",
-        "dias": dias,
-        "vencida": vencida,
+@dataclass(frozen=True)
+class DesempenhoTopico:
+    id_topico: int
+    id_materia: int
+    id_edital_materia: int
+    id_edital_topico: int = 0
+    nome_topico: str = ""
+    nome_materia: str = ""
+    resolvidas: float = 0.0
+    acertadas: float = 0.0
+    resolvidas_pond: float = 0.0
+    acertadas_pond: float = 0.0
+    ultimo_estudo: Any = None
+    erros_pendentes: int = 0
+    inedidas_disponiveis: int = 0
+    total_disponiveis: int = 0
+    tempo_medio_ms: int | None = None
+    importancia: float = 0.0
+
+    @classmethod
+    def de_dict(cls, dados: Mapping[str, Any]) -> "DesempenhoTopico":
+        campos = cls.__dataclass_fields__
+        valores = {nome: dados.get(nome) for nome in campos if nome in dados}
+        for nome in ("id_topico", "id_materia", "id_edital_materia", "id_edital_topico"):
+            valores[nome] = _inteiro(valores.get(nome))
+        return cls(**valores)
+
+
+@dataclass(frozen=True)
+class ConfigEdital:
+    fatia_prioridade: float = cfg.FATIA_PRIORIDADE
+    fatia_revisao: float = cfg.FATIA_REVISAO
+    fatia_cobertura: float = cfg.FATIA_COBERTURA
+    max_seguidas: int = cfg.MAX_SEGUIDAS_MESMO_TOPICO
+    forcar_apos_dias: int = cfg.FORCAR_APOS_DIAS
+
+
+@dataclass(frozen=True)
+class EscolhaProximaQuestao:
+    categoria: str
+    id_topico: int
+    id_materia: int
+    importancia: float
+    necessidade: float
+    dominio: float
+    dias_sem_estudar: int | None
+    erros_pendentes: int
+    motivo: dict[str, Any] = field(default_factory=dict)
+
+    def para_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def calcular_importancia_materias(
+    materias: Sequence[Mapping[str, Any]], blocos: Sequence[Mapping[str, Any]] | None
+) -> dict[int, float]:
+    """Importância normalizada (soma 1), com preenchimento parcial pela média."""
+    if not materias:
+        return {}
+    pesos_blocos = {
+        _inteiro(b.get("id_edital_bloco", b.get("id"))): max(0.0, _numero(b.get("peso"), 1.0))
+        for b in (blocos or [])
     }
-
-
-# ---------------------------------------------------------------------------
-# Meta dinâmica e estados do tópico
-# ---------------------------------------------------------------------------
-def calcular_meta_topico(
-    resolvidas: Any,
-    acertadas: Any,
-    total_questoes: Any = None,
-    *,
-    meta_base: int = cfg.META_BASE,
-    fator_desempenho: float = cfg.META_FATOR_DESEMPENHO,
-    meta_minima: int = cfg.META_MINIMA,
-    meta_maxima: int = cfg.META_MAXIMA,
-    meta_topico_novo: int = cfg.META_TOPICO_NOVO,
-) -> int:
-    """Meta de questões do tópico, limitada pelo banco ainda não respondido.
-
-    Mantém a fórmula legada ``10 + (100 - taxa) * 0,25`` quando há tentativas,
-    mas nunca pede mais questões do que restam no banco do tópico. Tópico sem
-    questões publicadas devolve meta zero.
-    """
-    resolvidas = max(0, _inteiro(resolvidas))
-    acertadas = min(resolvidas, max(0, _inteiro(acertadas)))
-    total = None if total_questoes is None else max(0, _inteiro(total_questoes))
-
-    if total is not None and total <= 0:
-        return 0
-
-    if resolvidas <= 0:
-        meta = max(0, _inteiro(meta_topico_novo))
-    else:
-        taxa = 100.0 * acertadas / resolvidas
-        meta = int(round(meta_base + (100.0 - taxa) * fator_desempenho))
-        meta = max(_inteiro(meta_minima), min(_inteiro(meta_maxima), meta))
-
-    if total is not None:
-        restantes = max(0, total - resolvidas)
-        meta = min(meta, restantes)
-    return max(0, meta)
-
-
-def estado_topico(
-    resolvidas: Any,
-    acertadas: Any,
-    total_questoes: Any,
-    *,
-    limiar_dominio: float = cfg.LIMIAR_DOMINIO,
-    minimo_resolvidas_dominio: int = cfg.MINIMO_RESOLVIDAS_DOMINIO,
-    cobertura_minima_dominio: float = cfg.COBERTURA_MINIMA_DOMINIO,
-) -> dict:
-    """Estado pedagógico do tópico, separando domínio de banco esgotado.
-
-    `dominado` exige acurácia, um mínimo de questões respondidas e cobertura
-    mínima do banco. `banco_esgotado` apenas indica que todas as questões
-    publicadas do tópico já foram vistas ao menos uma vez.
-    """
-    total = max(0, _inteiro(total_questoes))
-    resolvidas = max(0, _inteiro(resolvidas))
-    if total > 0:
-        resolvidas = min(resolvidas, total)
-    acertadas = min(resolvidas, max(0, _inteiro(acertadas)))
-
-    taxa = round(100.0 * acertadas / resolvidas, 2) if resolvidas else 0.0
-    cobertura = percentual(resolvidas, total)
-    limiar = _limitar(_numero(limiar_dominio, cfg.LIMIAR_DOMINIO), 0.0, 1.0)
-
-    minimo = max(0, _inteiro(minimo_resolvidas_dominio))
-    if total > 0:
-        minimo = min(minimo, total)
-
-    cobertura_minima = _limitar(
-        _numero(cobertura_minima_dominio, cfg.COBERTURA_MINIMA_DOMINIO),
-        0.0,
-        100.0,
-    )
-    dominado = (
-        resolvidas >= minimo
-        and taxa >= limiar * 100.0
-        and (total <= 0 or cobertura >= cobertura_minima)
-    )
-    banco_esgotado = total > 0 and resolvidas >= total
-
-    if total <= 0:
-        estado = "sem_questoes"
-    elif dominado:
-        estado = "dominado"
-    elif banco_esgotado:
-        estado = "banco_esgotado"
-    elif resolvidas <= 0:
-        estado = "sem_tentativas"
-    else:
-        estado = "em_estudo"
-
-    return {
-        "resolvidas": resolvidas,
-        "acertadas": acertadas,
-        "total_questoes": total,
-        "taxa": taxa,
-        "cobertura": cobertura,
-        "dominado": dominado,
-        "banco_esgotado": banco_esgotado,
-        "estado": estado,
-        "meta": calcular_meta_topico(resolvidas, acertadas, total),
-    }
-
-
-def percentual_conclusao(resolvidas: Any, total_questoes: Any) -> float:
-    """Percentual real de conclusão do banco (questões vistas / total)."""
-    return percentual(resolvidas, total_questoes)
-
-
-def rotulo_prioridade(importancia: Any) -> str:
-    """Faixa visual da importância normalizada."""
-    valor = _numero(importancia)
-    if valor >= cfg.LIMIAR_PRIORIDADE_ALTA:
-        return "alta"
-    if valor >= cfg.LIMIAR_PRIORIDADE_MEDIA:
-        return "media"
-    return "baixa"
-
-
-# ---------------------------------------------------------------------------
-# Distribuição de unidades com cotas e capacidades
-# ---------------------------------------------------------------------------
-def _distribuir_unidades(
-    pesos: Sequence[Any], vagas: Any, capacidades: Sequence[Any]
-) -> list[int]:
-    """Distribui `vagas` unidades de forma proporcional, respeitando tetos.
-
-    Usa smooth weighted round-robin: a cada rodada soma o peso de cada
-    candidato ativo, escolhe o maior acumulado e subtrai o total. O resultado
-    é determinístico e intercalado, sem blocos. Pesos não positivos valem 1.
-    """
-    pesos = list(pesos or [])
-    capacidades = [max(0, _inteiro(valor)) for valor in (capacidades or [])]
-    quantidade = len(capacidades)
-    if quantidade == 0:
-        return []
-
-    quotas = [0] * quantidade
-    acumulado = [0.0] * quantidade
-    total = min(max(0, _inteiro(vagas)), sum(capacidades))
-
-    for _ in range(total):
-        ativos = [
-            indice
-            for indice in range(quantidade)
-            if quotas[indice] < capacidades[indice]
-        ]
-        if not ativos:
-            break
-
-        efetivos = []
-        for indice in ativos:
-            peso = _numero(pesos[indice]) if indice < len(pesos) else 0.0
-            if peso <= 0:
-                peso = 1.0
-            acumulado[indice] += peso
-            efetivos.append((indice, peso))
-
-        soma = sum(peso for _, peso in efetivos)
-        escolhido = max(
-            efetivos, key=lambda par: (acumulado[par[0]], par[1], -par[0])
-        )[0]
-        quotas[escolhido] += 1
-        acumulado[escolhido] -= soma
-
-    return quotas
-
-
-def distribuir_cotas(
-    itens: Sequence[Mapping[str, Any]],
-    total_vagas: Any,
-    *,
-    chave: str = "id",
-    minimo_por_materia: int = cfg.COTA_MINIMA_POR_MATERIA,
-    fator_desempenho: float = cfg.FATOR_DESEMPENHO_COTA,
-    fator_cobertura: float = cfg.FATOR_COBERTURA_COTA,
-) -> list[dict]:
-    """Cotas inteiras por matéria para um ciclo de estudo.
-
-    O score combina importância normalizada, fragilidade (menor taxa) e
-    cobertura (menor percentual visto). Matérias concluídas ou sem questões
-    ficam elegíveis a zero. Uma cota mínima garante presença das matérias com
-    banco disponível; o restante é proporcional ao score.
-    """
-    itens = _copiar_itens(itens)
-    if not itens:
-        return []
-
-    fator_desempenho = _limitar(_numero(fator_desempenho), 0.0, 1.0)
-    fator_cobertura = _limitar(_numero(fator_cobertura), 0.0, 1.0)
-
-    preparados = []
-    for indice, item in enumerate(itens):
-        capacidade = max(0, _inteiro(item.get("capacidade")))
-        taxa = _limitar(_numero(item.get("taxa")), 0.0, 100.0)
-        cobertura = _limitar(_numero(item.get("cobertura")), 0.0, 100.0)
-        importancia = max(0.0, _numero(item.get("importancia")))
-        elegivel = bool(item.get("elegivel", True)) and capacidade > 0
-
-        peso_desempenho = (1.0 - fator_desempenho) + fator_desempenho * (
-            1.0 - taxa / 100.0
-        )
-        peso_cobertura = (1.0 - fator_cobertura) + fator_cobertura * (
-            1.0 - cobertura / 100.0
-        )
-        score = (
-            round(importancia * peso_desempenho * peso_cobertura, 6)
-            if elegivel
-            else 0.0
-        )
-
-        novo = dict(item)
-        novo.update(
-            {
-                "cota": 0,
-                "score_cota": score,
-                "capacidade": capacidade,
-                "elegivel": elegivel,
-                f"_{chave}": item.get(chave),
-            }
-        )
-        preparados.append((indice, novo))
-
-    alvo = min(
-        max(0, _inteiro(total_vagas)),
-        sum(item["capacidade"] for _, item in preparados if item["elegivel"]),
-    )
-    if alvo <= 0:
-        return [item for _, item in preparados]
-
-    minimo = max(0, _inteiro(minimo_por_materia))
-    if minimo > 0:
-        ordem = sorted(
-            [par for par in preparados if par[1]["elegivel"]],
-            key=lambda par: (
-                -par[1]["score_cota"],
-                -_numero(par[1].get("importancia")),
-                str(par[1].get(chave)),
-                par[0],
-            ),
-        )
-        restante = alvo
-        for _, item in ordem:
-            if restante <= 0:
-                break
-            cota = min(minimo, item["capacidade"])
-            item["cota"] = cota
-            restante -= cota
-
-    restante = alvo - sum(item["cota"] for _, item in preparados)
-    extras = _distribuir_unidades(
-        [item["score_cota"] for _, item in preparados],
-        restante,
-        [item["capacidade"] - item["cota"] for _, item in preparados],
-    )
-    for (_, item), extra in zip(preparados, extras):
-        item["cota"] += extra
-
-    for _, item in preparados:
-        item.pop(f"_{chave}", None)
-    return [item for _, item in preparados]
-
-
-# ---------------------------------------------------------------------------
-# Sessão mista questão a questão
-# ---------------------------------------------------------------------------
-def _combina_foco(item: Mapping[str, Any], foco: Mapping[str, Any] | None) -> bool:
-    if not foco:
-        return True
-    for campo in ("id_materia", "id_topico"):
-        esperado = foco.get(campo)
-        if esperado is None:
+    informadas = [
+        _numero(m.get("qtd_questoes")) for m in materias if _numero(m.get("qtd_questoes")) > 0
+    ]
+    media = sum(informadas) / len(informadas) if informadas else 1.0
+    brutos: dict[int, float] = {}
+    for materia in materias:
+        identificador = _id(materia)
+        if identificador <= 0:
             continue
-        if _inteiro(item.get(campo), -1) != _inteiro(esperado, -1):
-            return False
-    return True
+        if materia.get("peso_manual") is not None:
+            peso = _numero(materia.get("peso_manual"), -1.0)
+            if peso <= 0:
+                raise ValueError("peso_manual deve ser positivo")
+            brutos[identificador] = peso
+            continue
+        quantidade = _numero(materia.get("qtd_questoes"))
+        if quantidade <= 0:
+            quantidade = media
+        pontos = _numero(materia.get("pontos_por_questao"), 1.0)
+        pontos = pontos if pontos > 0 else 1.0
+        id_bloco = _inteiro(materia.get("id_edital_bloco"))
+        peso_bloco = pesos_blocos.get(id_bloco, 1.0)
+        brutos[identificador] = quantidade * pontos * peso_bloco
+    return _normalizar(brutos)
 
 
-def _ordenar_candidatos(
-    itens: list[dict], papel: str, rng: random.Random
-) -> list[dict]:
-    """Ordena por urgência e usa `rng` apenas para desempatar."""
-    ordenados = []
-    for item in itens:
-        prioridade = _numero(item.get("prioridade_base"))
-        aleatorio = rng.random()
-        if papel == "revisao":
-            ultima = normalizar_datetime(item.get("ultima_tentativa_em"))
-            chave_data = ultima.timestamp() if ultima is not None else 0.0
-            chave = (chave_data, -prioridade, aleatorio)
-        else:
-            chave = (-prioridade, aleatorio)
-        ordenados.append((chave, item))
-    ordenados.sort(key=lambda par: par[0])
-    return [item for _, item in ordenados]
-
-
-def montar_sessao_mista(
-    prioridade: Sequence[Mapping[str, Any]] | None,
-    revisao: Sequence[Mapping[str, Any]] | None,
-    cobertura: Sequence[Mapping[str, Any]] | None,
-    tamanho: Any,
-    *,
-    proporcoes: Sequence[Any] = (
-        cfg.PROPORCAO_PRIORIDADE,
-        cfg.PROPORCAO_REVISAO,
-        cfg.PROPORCAO_COBERTURA,
-    ),
-    foco: Mapping[str, Any] | None = None,
-    rng: random.Random | None = None,
-) -> list[dict]:
-    """Monta a sessão 60/20/20, intercalando os papéis questão a questão.
-
-    As listas de entrada vêm da RPC `fn_edital_pool` e já trazem os sinais de
-    prioridade. Papéis são exclusivos no banco; se um item repetir, ele fica no
-    primeiro papel (prioridade > revisão > cobertura). Quando um papel não tem
-    candidatos suficientes, os demais absorvem as vagas proporcionalmente.
-    """
-    tamanho = max(0, _inteiro(tamanho))
-    if tamanho <= 0:
-        return []
-
-    rng = rng or random.Random()
-    papeis = ("prioridade", "revisao", "cobertura")
-
-    proporcoes = list(proporcoes or ())
-    if len(proporcoes) != len(papeis):
-        proporcoes = [
-            cfg.PROPORCAO_PRIORIDADE,
-            cfg.PROPORCAO_REVISAO,
-            cfg.PROPORCAO_COBERTURA,
-        ]
-    proporcoes = [max(0.0, _numero(valor)) for valor in proporcoes]
-    soma_proporcoes = sum(proporcoes)
-    if soma_proporcoes <= 0:
-        proporcoes = [
-            cfg.PROPORCAO_PRIORIDADE,
-            cfg.PROPORCAO_REVISAO,
-            cfg.PROPORCAO_COBERTURA,
-        ]
-        soma_proporcoes = sum(proporcoes)
-    proporcoes = [valor / soma_proporcoes for valor in proporcoes]
-
-    brutos = {
-        "prioridade": _copiar_itens(prioridade),
-        "revisao": _copiar_itens(revisao),
-        "cobertura": _copiar_itens(cobertura),
+def _indice_incidencias(incidencias: Any) -> dict[int, Mapping[str, Any]]:
+    if isinstance(incidencias, Mapping):
+        return {_inteiro(chave): valor for chave, valor in incidencias.items()}
+    return {
+        _inteiro(item.get("id_topico")): item
+        for item in (incidencias or [])
+        if isinstance(item, Mapping)
     }
 
-    # Filtro de foco e remoção de repetidos entre papéis.
-    vistos: set[int] = set()
-    buckets: dict[str, list[dict]] = {}
-    for papel in papeis:
-        filtrados = [
-            item for item in brutos[papel] if _combina_foco(item, foco)
-        ]
-        unicos = []
-        for item in filtrados:
-            id_questao = _inteiro(item.get("id_questao"), 0)
-            if id_questao <= 0 or id_questao in vistos:
-                continue
-            vistos.add(id_questao)
-            novo = dict(item)
-            novo["id_questao"] = id_questao
-            unicos.append(novo)
-        buckets[papel] = _ordenar_candidatos(unicos, papel, rng)
 
-    capacidades = [len(buckets[papel]) for papel in papeis]
-    total = min(tamanho, sum(capacidades))
+def calcular_importancia_topicos(
+    topicos: Sequence[Mapping[str, Any]],
+    incidencias: Any,
+    importancia_materias: Mapping[int, float],
+) -> dict[int, float]:
+    """Combina importância da matéria e incidência/Laplace dentro dela."""
+    por_materia: dict[int, list[Mapping[str, Any]]] = {}
+    for topico in topicos:
+        por_materia.setdefault(_inteiro(topico.get("id_materia")), []).append(topico)
+    contagens = _indice_incidencias(incidencias)
+    resultado: dict[int, float] = {}
+    for id_materia, itens in por_materia.items():
+        dados = [contagens.get(_inteiro(t.get("id_topico")), {}) for t in itens]
+        total_alvo = max(
+            [_numero(d.get("n_total_materia_alvo", d.get("total_materia_alvo"))) for d in dados]
+            or [0.0]
+        )
+        usar_alvo = total_alvo >= cfg.MIN_QUESTOES_INCIDENCIA
+        contagem = [
+            max(0.0, _numero(d.get("n_banca_alvo" if usar_alvo else "n_total_topico",
+                                  d.get("total_alvo" if usar_alvo else "total_global"))))
+            for d in dados
+        ]
+        denominador = sum(contagem) + len(itens)
+        shares = [(n + 1.0) / denominador for n in contagem]
+        brutos = []
+        for topico, share in zip(itens, shares):
+            manual = topico.get("peso_manual")
+            if manual is not None and _numero(manual) > 0:
+                brutos.append(_numero(manual))
+            else:
+                brutos.append(share)
+        total = sum(brutos)
+        if total <= 0:
+            brutos = [1.0] * len(itens)
+            total = len(itens)
+        importancia_materia = importancia_materias.get(id_materia, 0.0)
+        for topico, bruto in zip(itens, brutos):
+            resultado[_inteiro(topico.get("id_topico"))] = importancia_materia * bruto / total
+    return _normalizar(resultado)
+
+
+def calcular_dominio(acertos_pond: Any, resolvidas_pond: Any) -> float:
+    resolvidas = max(0.0, _numero(resolvidas_pond))
+    acertos = min(resolvidas, max(0.0, _numero(acertos_pond)))
+    return (acertos + cfg.PRIOR_ACERTOS) / (resolvidas + cfg.PRIOR_TOTAL)
+
+
+def peso_resposta_temporal(dias: Any) -> float:
+    return 0.5 ** (max(0.0, _numero(dias)) / cfg.MEIA_VIDA_DIAS)
+
+
+def dias_desde(ultimo_estudo: Any, agora: Any) -> int | None:
+    data = normalizar_datetime(ultimo_estudo)
+    if data is None:
+        return None
+    return max(0, int((_agora(agora) - data).total_seconds() // 86400))
+
+
+def calcular_necessidade(desempenho_topico: Any, agora: Any) -> float:
+    dados = desempenho_topico if isinstance(desempenho_topico, Mapping) else asdict(desempenho_topico)
+    dominio = calcular_dominio(dados.get("acertadas_pond"), dados.get("resolvidas_pond"))
+    resolvidas = max(0.0, _numero(dados.get("resolvidas")))
+    dias = dias_desde(dados.get("ultimo_estudo", dados.get("ultimo_estudado_em")), agora)
+    recencia = 1.0 if dias is None else min(1.0, dias / cfg.RECENCIA_SATURA_DIAS)
+    necessidade = (
+        cfg.W_FALTA_DOMINIO * (1.0 - dominio)
+        + cfg.W_COBERTURA * max(0.0, 1.0 - resolvidas / cfg.N_COBERTURA_MINIMA)
+        + cfg.W_RECENCIA * recencia
+        + cfg.W_ERROS_PENDENTES * min(1.0, _numero(dados.get("erros_pendentes")) / cfg.ERROS_SATURA)
+    )
+    return min(1.0, max(0.0, necessidade))
+
+
+def calcular_prioridade(importancia: Any, necessidade: Any) -> float:
+    return max(0.0, _numero(importancia)) * (cfg.PISO_NECESSIDADE + _numero(necessidade))
+
+
+def tamanho_ciclo(n_topicos: Any) -> int:
+    return max(
+        cfg.TAMANHO_CICLO_MIN,
+        min(cfg.TAMANHO_CICLO_MAX, cfg.TAMANHO_CICLO_POR_TOPICO * max(0, _inteiro(n_topicos))),
+    )
+
+
+def calcular_cotas_ciclo(
+    materias: Sequence[Mapping[str, Any]],
+    necessidades: Mapping[int, float],
+    n_topicos: Any,
+) -> dict[int, int]:
+    """Cotas com a fórmula do plano; o piso de 3 pode ampliar ciclos fragmentados."""
+    if not materias:
+        return {}
+    shares: dict[int, float] = {}
+    for materia in materias:
+        identificador = _id(materia)
+        importancia = _numero(materia.get("importancia", materia.get("importancia_materia_norm")))
+        necessidade = _numero(necessidades.get(identificador, materia.get("necessidade_media", 0.0)))
+        shares[identificador] = importancia * (0.5 + necessidade)
+    shares = _normalizar(shares)
+    total = tamanho_ciclo(n_topicos)
+    return {
+        identificador: max(cfg.COTA_MINIMA_MATERIA, int(round(total * share)))
+        for identificador, share in shares.items()
+    }
+
+
+def percentual_ciclo(cotas: Mapping[int, Any], feitas: Mapping[int, Any]) -> float:
+    total = sum(max(0, _inteiro(valor)) for valor in cotas.values())
     if total <= 0:
-        return []
+        return 0.0
+    concluido = sum(
+        min(max(0, _inteiro(feitas.get(identificador))), max(0, _inteiro(cota)))
+        for identificador, cota in cotas.items()
+    )
+    return 100.0 * concluido / total
 
-    cotas = _distribuir_unidades(proporcoes, total, capacidades)
-    restantes = dict(zip(papeis, cotas))
-    pesos_intercalacao = {
-        papel: (cotas[indice] if cotas[indice] > 0 else 1.0)
-        for indice, papel in enumerate(papeis)
+
+def _sortear_ponderado(itens: Sequence[tuple[Any, float]], rng: Any) -> Any:
+    total = sum(max(0.0, peso) for _, peso in itens)
+    if total <= 0:
+        return itens[min(int(rng.random() * len(itens)), len(itens) - 1)][0]
+    sorteio = rng.random() * total
+    acumulado = 0.0
+    for item, peso in itens:
+        acumulado += max(0.0, peso)
+        if sorteio <= acumulado:
+            return item
+    return itens[-1][0]
+
+
+def _preparar_desempenho(item: Any, agora: Any):
+    desempenho = item if isinstance(item, DesempenhoTopico) else DesempenhoTopico.de_dict(item)
+    necessidade = calcular_necessidade(desempenho, agora)
+    dominio = calcular_dominio(desempenho.acertadas_pond, desempenho.resolvidas_pond)
+    prioridade = calcular_prioridade(desempenho.importancia, necessidade)
+    return desempenho, necessidade, dominio, prioridade
+
+
+def escolher_proxima(
+    estado_sessao: Mapping[str, Any],
+    desempenhos: Sequence[Any],
+    cotas_restantes: Mapping[int, Any],
+    config: ConfigEdital,
+    rng: Any,
+    agora: Any,
+) -> EscolhaProximaQuestao | None:
+    """Escolhe categoria e tópico; a questão concreta é buscada pelo serviço."""
+    if not desempenhos:
+        return None
+    ultimos = [_inteiro(v) for v in (estado_sessao.get("ultimos_topicos") or [])]
+    foco = estado_sessao.get("foco") or {}
+    esgotados = set(_inteiro(v) for v in (estado_sessao.get("topicos_esgotados") or []))
+    preparados = []
+    for bruto in desempenhos:
+        item = _preparar_desempenho(bruto, agora)
+        d = item[0]
+        if d.id_topico in esgotados:
+            continue
+        if foco.get("id_materia") and d.id_materia != _inteiro(foco.get("id_materia")):
+            continue
+        if foco.get("id_topico") and d.id_topico != _inteiro(foco.get("id_topico")):
+            continue
+        preparados.append(item)
+    if len(ultimos) >= config.max_seguidas and len(set(ultimos[-config.max_seguidas:])) == 1:
+        preparados = [item for item in preparados if item[0].id_topico != ultimos[-1]]
+    if not preparados:
+        return None
+
+    def candidatos(categoria: str, somente_forcados: bool = False):
+        saida = []
+        for item in preparados:
+            d, _, _, prioridade = item
+            dias = dias_desde(d.ultimo_estudo, agora)
+            if categoria == "prioridade":
+                elegivel = _inteiro(cotas_restantes.get(d.id_materia)) > 0
+                peso = prioridade
+            elif categoria == "revisao":
+                elegivel = d.erros_pendentes > 0 or (dias is not None and dias >= cfg.RECENCIA_SATURA_DIAS)
+                peso = prioridade
+            else:
+                elegivel = d.resolvidas < cfg.N_COBERTURA_MINIMA
+                peso = d.importancia
+            if somente_forcados:
+                elegivel = elegivel and dias is not None and dias > config.forcar_apos_dias
+            if elegivel:
+                saida.append((d, peso, item))
+        return saida
+
+
+    esquecidos = candidatos("cobertura", somente_forcados=True)
+    if esquecidos:
+        categoria = "cobertura"
+        opcoes = esquecidos
+    else:
+        categorias = ["prioridade", "revisao", "cobertura"]
+        pesos = [config.fatia_prioridade, config.fatia_revisao, config.fatia_cobertura]
+        sorteio = rng.random() * sum(pesos)
+        categoria = categorias[-1]
+        acumulado = 0.0
+        for nome, peso in zip(categorias, pesos):
+            acumulado += peso
+            if sorteio <= acumulado:
+                categoria = nome
+                break
+        opcoes = candidatos(categoria)
+        if not opcoes:
+            for alternativa in categorias:
+                opcoes = candidatos(alternativa)
+                if opcoes:
+                    categoria = alternativa
+                    break
+    if not opcoes:
+        return None
+    escolhido = _sortear_ponderado([(d, peso) for d, peso, _ in opcoes], rng)
+    d, necessidade, dominio, _ = next(
+        item for item in preparados if item[0].id_topico == escolhido.id_topico
+    )
+    dias = dias_desde(d.ultimo_estudo, agora)
+    motivo = {
+        "categoria": categoria,
+        "importancia": round(d.importancia, 6),
+        "dominio": round(dominio, 6),
+        "necessidade": round(necessidade, 6),
+        "dias_sem_estudar": dias,
+        "erros_pendentes": d.erros_pendentes,
+        "forcado_por_recencia": bool(esquecidos),
     }
-    acumulado = {papel: 0.0 for papel in papeis}
-    indices = {papel: 0 for papel in papeis}
+    return EscolhaProximaQuestao(
+        categoria=categoria,
+        id_topico=d.id_topico,
+        id_materia=d.id_materia,
+        importancia=d.importancia,
+        necessidade=necessidade,
+        dominio=dominio,
+        dias_sem_estudar=dias,
+        erros_pendentes=d.erros_pendentes,
+        motivo=motivo,
+    )
 
-    sessao: list[dict] = []
-    for _ in range(sum(cotas)):
-        ativos = [papel for papel in papeis if restantes[papel] > 0]
-        if not ativos:
-            break
 
-        efetivos = [(papel, pesos_intercalacao[papel]) for papel in ativos]
-        soma = sum(peso for _, peso in efetivos)
-        for papel, peso in efetivos:
-            acumulado[papel] += peso
 
-        escolhido = max(
-            efetivos,
-            key=lambda par: (
-                acumulado[par[0]],
-                par[1],
-                -papeis.index(par[0]),
-            ),
-        )[0]
-        acumulado[escolhido] -= soma
-
-        item = dict(buckets[escolhido][indices[escolhido]])
-        item["papel"] = escolhido
-        sessao.append(item)
-        indices[escolhido] += 1
-        restantes[escolhido] -= 1
-
-    return sessao
+def fase_planejamento(data_prova: Any, agora: Any) -> dict[str, Any]:
+    """Fases previsíveis da Fase 5; sem data mantém a mistura padrão."""
+    padrao = (cfg.FATIA_PRIORIDADE, cfg.FATIA_REVISAO, cfg.FATIA_COBERTURA)
+    if not data_prova:
+        return {"fase": "padrao", "mix": padrao, "dias_restantes": None}
+    data = normalizar_datetime(data_prova)
+    if data is None:
+        try:
+            data = normalizar_datetime(str(data_prova)[:10] + "T23:59:59+00:00")
+        except (TypeError, ValueError):
+            data = None
+    if data is None:
+        return {"fase": "padrao", "mix": padrao, "dias_restantes": None}
+    dias = int((data.date() - _agora(agora).date()).days)
+    if dias > cfg.PROVA_COBERTURA_DIAS:
+        return {"fase": "cobertura", "mix": cfg.PROVA_COBERTURA_MIX, "dias_restantes": dias}
+    if dias > cfg.PROVA_REVISAO_FINAL_DIAS:
+        return {"fase": "reforco", "mix": cfg.PROVA_REFORCO_MIX, "dias_restantes": dias}
+    return {"fase": "revisao_final", "mix": cfg.PROVA_REVISAO_FINAL_MIX, "dias_restantes": dias}
 

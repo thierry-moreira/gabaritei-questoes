@@ -1,20 +1,14 @@
 {# templates/components/sidebar_filtros.html #}
 
-{#
-  Campos puros dos filtros (sem <form>, sem filtros salvos, sem botões de
-  ação). Reutilizado pela sidebar de Questões e pelo criador de cadernos em
-  Meus Cadernos — mesma marcação, mesmos names/ids e mesmo estado inicial
-  vindo de request.args.
-#}
-{% macro render_filtros_campos(materias, bancas, orgaos, escolaridades, anos, tags=[]) %}
-<div class="filtros-campos" data-filtros-campos>
+{# Seletor compartilhado por Questões, Cadernos e Editais. #}
+{% macro render_materia_assunto(materias) %}
 <div class="row g-4">
     <div class="col-lg-4">
         <h6 class="filter-section-title" data-filtro-grupo="materias"><i class="bi bi-book"></i> MATÉRIAS</h6>
         <div class="filter-card">
             <div class="filter-search-container">
                 <i class="bi bi-search"></i>
-                <input type="text" class="form-control filter-search-input filter-search" placeholder="Buscar matéria..." data-target="list-materias">
+                <input type="text" class="form-control filter-search-input filter-search" placeholder="Buscar matéria..." data-target="list-materias" aria-label="Buscar matéria">
             </div>
             <div class="filter-list" id="list-materias">
                 {% for m in materias|sort(attribute='nome_materia') %}
@@ -24,15 +18,15 @@
                 </div>
                 {% endfor %}
             </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-marcar-todas-materias>Marcar todas</button>
         </div>
     </div>
-
     <div class="col-lg-8">
         <h6 class="filter-section-title" data-filtro-grupo="assuntos"><i class="bi bi-list-stars"></i> ASSUNTOS</h6>
         <div class="filter-card">
             <div class="filter-search-container">
                 <i class="bi bi-search"></i>
-                <input type="text" class="form-control filter-search-input filter-search" placeholder="Buscar tópico ou subtópico..." data-target="list-assuntos">
+                <input type="text" class="form-control filter-search-input filter-search" placeholder="Buscar tópico ou subtópico..." data-target="list-assuntos" aria-label="Buscar tópico ou subtópico">
             </div>
             <div class="filter-list" id="list-assuntos">
                 <p class="text-muted small text-center my-4" id="msg-aguardando">Marque uma ou mais matérias para carregar os assuntos...</p>
@@ -40,6 +34,11 @@
         </div>
     </div>
 </div>
+{% endmacro %}
+
+{% macro render_filtros_campos(materias, bancas, orgaos, escolaridades, anos, tags=[]) %}
+<div class="filtros-campos" data-filtros-campos>
+{{ render_materia_assunto(materias) }}
 
 <div class="row g-4 mt-1">
 

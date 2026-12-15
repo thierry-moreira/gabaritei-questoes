@@ -290,6 +290,7 @@
                             });
                         }
                     );
+                    base.dispatchEvent(new CustomEvent('assuntos:carregados', { bubbles: true }));
                 })
                 .catch(function () {
                     containerAssuntos.innerHTML =
@@ -300,6 +301,16 @@
         Array.prototype.forEach.call(checksMateria, function (check) {
             check.addEventListener('change', carregarAssuntos);
         });
+
+        var marcarTodas = base.querySelector('[data-marcar-todas-materias]');
+        if (marcarTodas) {
+            marcarTodas.addEventListener('click', function () {
+                Array.prototype.forEach.call(checksMateria, function (check) {
+                    if (!check.disabled && check.closest('.item-filtro').style.display !== 'none') check.checked = true;
+                });
+                carregarAssuntos();
+            });
+        }
 
         if (base.querySelector('.check-materia:checked')) {
             carregarAssuntos();

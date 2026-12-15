@@ -11,10 +11,8 @@ os.environ['FLASK_ENV'] = 'development'
 os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-simulado')
 
 from app import app
-from rotas.simulado import (
-    _aplicar_filtro_hierarquico,
-    _selecionar_questoes_balanceadas,
-)
+from filtros_questoes import aplicar_filtro_hierarquico
+from rotas.simulado import _selecionar_questoes_balanceadas
 
 
 class TestSimuladoPrivacidadeF04(unittest.TestCase):
@@ -407,7 +405,7 @@ class TestFiltroHierarquicoSimulado(unittest.TestCase):
     def test_apenas_pai_usa_in(self):
         query = self._query_encadeavel()
 
-        resultado = _aplicar_filtro_hierarquico(
+        resultado = aplicar_filtro_hierarquico(
             query, 'id_orgao', [' 3 '], 'id_cargo', []
         )
 
@@ -418,7 +416,7 @@ class TestFiltroHierarquicoSimulado(unittest.TestCase):
     def test_apenas_filho_usa_in(self):
         query = self._query_encadeavel()
 
-        resultado = _aplicar_filtro_hierarquico(
+        resultado = aplicar_filtro_hierarquico(
             query, 'id_orgao', [], 'id_cargo', ['4']
         )
 
@@ -429,7 +427,7 @@ class TestFiltroHierarquicoSimulado(unittest.TestCase):
     def test_pai_e_filho_usam_or(self):
         query = self._query_encadeavel()
 
-        resultado = _aplicar_filtro_hierarquico(
+        resultado = aplicar_filtro_hierarquico(
             query, 'id_topico', ['10'], 'id_subtopico', ['100', '101']
         )
 
@@ -442,7 +440,7 @@ class TestFiltroHierarquicoSimulado(unittest.TestCase):
     def test_ids_invalidos_sao_descartados(self):
         query = self._query_encadeavel()
 
-        resultado = _aplicar_filtro_hierarquico(
+        resultado = aplicar_filtro_hierarquico(
             query, 'id_orgao', ['abc', '-3', '1.5', ''], 'id_cargo', []
         )
 

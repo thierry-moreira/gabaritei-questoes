@@ -11,7 +11,11 @@ os.environ['FLASK_ENV'] = 'development'
 os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-caderno')
 
 from app import app
-from filtros_questoes import aplicar_filtros_questoes, normalizar_filtros
+from filtros_questoes import (
+    aplicar_filtros_questoes,
+    contar_questoes,
+    normalizar_filtros,
+)
 
 class TestCadernoBlueprint(unittest.TestCase):
 
@@ -969,6 +973,89 @@ class TestCadernoBlueprint(unittest.TestCase):
         )
         self.assertIs(resultado, query_view)
         query_view.eq.assert_called_once_with('tag', 'Jurisprudência/Súmula')
+
+    @staticmethod
+    def _query_filtros_encadeavel():
+        query = MagicMock()
+        query.eq.return_value = query
+        query.in_.return_value = query
+        query.or_.return_value = query
+        return query
+
+    def test_topicos_de_ramos_diferentes_se_somam(self):
+        """Tópico de um ramo + subtópico de outro não podem se anular."""
+        query = self._query_filtros_encadeavel()
+        filtros = normalizar_filtros({
+            'id_materia': ['15'],
+            'id_topico': ['10'],
+            'id_subtopico': ['100'],
+        })
+
+        resultado = aplicar_filtros_questoes(query, filtros)
+
+        self.assertIs(resultado, query)
+        query.or_.assert_called_once_with(
+            'id_topico.in.(10),id_subtopico.in.(100)'
+        )
+        chamadas = [c.args for c in query.in_.call_args_list]
+        self.assertIn(('id_materia', ['15']), chamadas)
+        self.assertNotIn(('id_topico', ['10']), chamadas)
+        self.assertNotIn(('id_subtopico', ['100']), chamadas)
+
+    def test_orgao_e_cargo_de_ramos_diferentes_se_somam(self):
+        """Órgão de um ramo + cargo de outro não podem se anular."""
+        query = self._query_filtros_encadeavel()
+        filtros = normalizar_filtros({
+            'id_orgao': ['3'],
+            'id_cargo': ['4'],
+        })
+
+        resultado = aplicar_filtros_questoes(query, filtros)
+
+        self.assertIs(resultado, query)
+        query.or_.assert_called_once_with('id_orgao.in.(3),id_cargo.in.(4)')
+        chamadas = [c.args for c in query.in_.call_args_list]
+        self.assertNotIn(('id_orgao', ['3']), chamadas)
+        self.assertNotIn(('id_cargo', ['4']), chamadas)
+
+    def test_topico_sem_subtopico_continua_com_in(self):
+        query = self._query_filtros_encadeavel()
+        filtros = normalizar_filtros({'id_topico': ['10']})
+
+        aplicar_filtros_questoes(query, filtros)
+
+        query.in_.assert_called_once_with('id_topico', ['10'])
+        query.or_.assert_not_called()
+
+    def test_contagem_com_topicos_de_ramos_diferentes_nao_zera(self):
+        """O contador do modal usa o mesmo OR ao somar ramos diferentes."""
+        query = self._query_filtros_encadeavel()
+        cliente = MagicMock()
+        cliente.table.return_value.select.return_value = query
+        executar = MagicMock(return_value=MagicMock(count=10))
+        filtros = normalizar_filtros({
+            'id_topico': ['10'],
+            'id_subtopico': ['100'],
+        })
+
+        total = contar_questoes(filtros, cliente=cliente, executar=executar)
+
+        self.assertEqual(total, 10)
+        query.or_.assert_called_once_with(
+            'id_topico.in.(10),id_subtopico.in.(100)'
+        )
+
+    def test_ids_invalidos_nao_entram_no_filtro(self):
+        query = self._query_filtros_encadeavel()
+
+        aplicar_filtros_questoes(query, {
+            'id_topico': ['10; drop'],
+            'id_subtopico': ['-1'],
+            'status': 'todas',
+        })
+
+        query.in_.assert_not_called()
+        query.or_.assert_not_called()
 
     @patch('rotas.caderno.supabase')
     @patch('flask_login.utils._get_user')
