@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ simulado.titulo }} - Gabaritei Questões</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/pdf_style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" defer></script>
+    <script src="{{ url_for('static', filename='js/katex_utils.js') }}" defer></script>
     <style>
         /* Tela: moldura de folha A4 centralizada; impressão: só o documento */
         body { background: #e9ecef; margin: 0; }
@@ -34,5 +38,13 @@
     </div>
 
     <script src="{{ url_for('static', filename='js/imprimir_ou_pdf.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const folha = document.querySelector('.folha-preview');
+            if (folha && window.GabariteiMath) {
+                window.GabariteiMath.renderizarMatematica(folha);
+            }
+        });
+    </script>
 </body>
 </html>

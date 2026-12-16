@@ -115,6 +115,7 @@
         // Update content
         document.getElementById('card-frente-text').innerHTML = formatarMarkdown(card.frente);
         document.getElementById('card-verso-text').innerHTML = formatarMarkdown(card.verso);
+        if (window.GabariteiMath) window.GabariteiMath.renderizarMatematica(container);
         document.getElementById('progress-text').innerText = `Card ${index + 1} de ${deckFlashcards.length}`;
 
         // 🚩 Reporte de problema: só para cards gerados a partir de questão

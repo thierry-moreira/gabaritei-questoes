@@ -84,10 +84,6 @@ function chamarIA(botao) {
                             .replace(/\\\([\s\S]*?\\\)/g, (match) => {
                                 latexBlocks.push(match);
                                 return PLACEHOLDER(latexBlocks.length - 1);
-                            })
-                            .replace(/\$[^$\n]+?\$/g, (match) => {
-                                latexBlocks.push(match);
-                                return PLACEHOLDER(latexBlocks.length - 1);
                             });
                     };
 
@@ -103,25 +99,13 @@ function chamarIA(botao) {
                     });
 
                     divTexto.innerHTML = htmlRaw;
-
-                    // Proteção para R$ (Moeda) — evita que o símbolo $ seja capturado pelo KaTeX
-                    divTexto.innerHTML = divTexto.innerHTML.replace(/R\$/g, 'R<span>$</span>');
-
-                    // Renderiza as fórmulas LaTeX restauradas
-                    if (typeof renderMathInElement !== 'undefined') {
-                        renderMathInElement(divTexto, {
-                            delimiters: [
-                                { left: '$$', right: '$$', display: true },
-                                { left: '$', right: '$', display: false },
-                                { left: '\\(', right: '\\)', display: false },
-                                { left: '\\[', right: '\\]', display: true }
-                            ],
-                            throwOnError: false
-                        });
-                    }
                 }
             } else {
                 divTexto.innerHTML = data.explicacao.replace(/\n/g, '<br>');
+            }
+
+            if (window.GabariteiMath) {
+                window.GabariteiMath.renderizarMatematica(divTexto);
             }
         })
         .catch(() => {
@@ -298,6 +282,9 @@ function carregarComentarios(idQuestao, pagina = 1, anexar = false) {
                 fragmento.appendChild(montarCardComentario(comentario, podeDenunciar));
             });
             divLista.appendChild(fragmento);
+            if (window.GabariteiMath) {
+                window.GabariteiMath.renderizarMatematica(divLista);
+            }
 
             if (temMais) {
                 const botaoMais = document.createElement('button');

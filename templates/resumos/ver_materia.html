@@ -95,8 +95,9 @@
                             </span>
                             <div class="d-flex align-items-center gap-3">
                                 {% if r.id_questao %}
-                                <button class="btn btn-link text-muted p-0" title="Reportar problema neste resumo"
-                                        onclick="reportarRespostaIA({{ r.id_questao }}, 'resumo')">
+                                <button type="button" class="btn btn-link text-muted p-0 btn-reportar-resumo"
+                                        title="Reportar problema neste resumo" aria-label="Reportar problema neste resumo da IA"
+                                        data-questao-id="{{ r.id_questao }}">
                                     <i class="bi bi-flag-fill"></i>
                                 </button>
                                 {% endif %}
@@ -142,23 +143,20 @@
 <script>
     // Renderizar Markdown automaticamente ao carregar
     document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.btn-reportar-resumo').forEach(function(botao) {
+            botao.addEventListener('click', function() {
+                reportarRespostaIA(Number(botao.dataset.questaoId), 'resumo');
+            });
+        });
+
         if (typeof marked !== 'undefined') {
             document.querySelectorAll('.markdown-render').forEach(function(el) {
                 const raw = el.textContent.trim();
                 el.innerHTML = marked.parse(raw, { breaks: true, gfm: true });
                 
-                // Renderizar formulas matematicas (KaTeX)
-                if (typeof renderMathInElement !== 'undefined') {
-                    renderMathInElement(el, {
-                        delimiters: [
-                            {left: '$$', right: '$$', display: true},
-                            {left: '$', right: '$', display: false},
-                            {left: '\\(', right: '\\)', display: false},
-                            {left: '\\[', right: '\\]', display: true}
-                        ],
-                        throwOnError : false,
-                        strict: "ignore"
-                    });
+                // Renderizar formulas matematicas com a configuração compartilhada
+                if (window.GabariteiMath) {
+                    window.GabariteiMath.renderizarMatematica(el);
                 }
             });
         }

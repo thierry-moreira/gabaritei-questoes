@@ -77,7 +77,7 @@ class TestResumosBlueprint(unittest.TestCase):
         # Mock da listagem de resumos
         mock_res_lista = MagicMock()
         mock_res_lista.data = [
-            {"id_resumo": 1, "titulo_resumo": "Exclusão de Ilicitude", "conteudo": "Exclusão de Ilicitude", "criado_em": "2026-05-21T18:00:00Z"}
+            {"id_resumo": 1, "id_questao": 4241, "titulo_resumo": "Exclusão de Ilicitude", "conteudo": "Exclusão de Ilicitude", "criado_em": "2026-05-21T18:00:00Z"}
         ]
 
         mock_safe_execute.side_effect = [mock_res_materia, mock_res_lista]
@@ -87,6 +87,9 @@ class TestResumosBlueprint(unittest.TestCase):
         conteudo = response.data.decode('utf-8')
         self.assertIn("Direito Penal", conteudo)
         self.assertIn("Exclusão de Ilicitude", conteudo)
+        self.assertIn('class="btn btn-link text-muted p-0 btn-reportar-resumo"', conteudo)
+        self.assertIn('data-questao-id="4241"', conteudo)
+        self.assertNotIn('onclick="reportarRespostaIA(', conteudo)
 
     @patch('rotas.resumos.supabase')
     @patch('flask_login.utils._get_user')

@@ -98,6 +98,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" defer></script>
+    <script src="{{ url_for('static', filename='js/katex_utils.js') }}" defer></script>
 
     <!-- Reporte de problemas em respostas da IA (triagem humana no painel admin) -->
     <script src="{{ url_for('static', filename='js/feedback_ia.js') }}" defer></script>
@@ -451,18 +452,9 @@
             // Aplica a proteção em todo o corpo da página antes do KaTeX rodar
             window.protectCurrencyKaTeX(document.body);
 
-            // 2. Renderizar KaTeX
-            if (typeof renderMathInElement === 'function') {
-                renderMathInElement(document.body, {
-                    delimiters: [
-                        { left: '$$', right: '$$', display: true },
-                        { left: '$', right: '$', display: false }, // Restaurado para a IA
-                        { left: '\\(', right: '\\)', display: false },
-                        { left: '\\[', right: '\\]', display: true }
-                    ],
-                    throwOnError: false,
-                    strict: "ignore"
-                });
+            // 2. Renderizar KaTeX com macros e normalização compartilhadas
+            if (window.GabariteiMath) {
+                window.GabariteiMath.renderizarMatematica(document.body);
             }
         });
     </script>

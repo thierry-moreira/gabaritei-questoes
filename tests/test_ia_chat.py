@@ -13,6 +13,7 @@ os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave
 
 from app import app
 from escrita_global import ErroEscritaGlobal
+from rotas.questao import REGRAS_LATEX_KATEX
 
 class TestIAChatBlueprint(unittest.TestCase):
     
@@ -33,6 +34,16 @@ class TestIAChatBlueprint(unittest.TestCase):
     # -------------------------------------------------------------------------
     # Testes da Rota de Explicação Pedagógica (/api/ia_explica)
     # -------------------------------------------------------------------------
+
+    def test_regras_latex_exigem_comandos_nativos_e_indices_com_chaves(self):
+        for comando in ('\\sin', '\\cos', '\\tan', '\\sec', '\\csc', '\\cot'):
+            with self.subTest(comando=comando):
+                self.assertIn(comando, REGRAS_LATEX_KATEX)
+        for comando_proibido in ('\\sen', '\\tg', '\\cotg', '\\cosec'):
+            with self.subTest(comando_proibido=comando_proibido):
+                self.assertIn(comando_proibido, REGRAS_LATEX_KATEX)
+        self.assertIn('^{...}', REGRAS_LATEX_KATEX)
+        self.assertIn('_{...}', REGRAS_LATEX_KATEX)
 
     @patch('utils.current_user')
     @patch('rotas.questao.current_user')
@@ -139,6 +150,9 @@ class TestIAChatBlueprint(unittest.TestCase):
         self.assertEqual(kwargs.get('top_p'), 0.1)
         self.assertEqual(kwargs.get('presence_penalty'), 0.0)
         self.assertEqual(kwargs.get('frequency_penalty'), 0.0)
+        self.assertIn(REGRAS_LATEX_KATEX, kwargs.get('system_prompt', ''))
+        self.assertIn('NUNCA use cifrão ($)', kwargs.get('system_prompt', ''))
+        self.assertNotIn('Use $ ... $', kwargs.get('system_prompt', ''))
 
     @patch('rotas.questao.ia_configurada', return_value=True)
     @patch('utils.current_user')
@@ -397,6 +411,7 @@ class TestIAChatBlueprint(unittest.TestCase):
         # Garante chamada da camada BYOK e TEMPERATURE_GPT congelada (0.3)
         mock_chamar_ia.assert_called_once()
         self.assertEqual(mock_chamar_ia.call_args.kwargs.get('temperature'), 0.3)
+        self.assertIn(REGRAS_LATEX_KATEX, mock_chamar_ia.call_args.kwargs.get('system_prompt', ''))
 
 if __name__ == '__main__':
     unittest.main()

@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.estado_vazio) { wrapper.innerHTML = '<div class="card p-5 text-center"><h3>Nenhuma questão disponível</h3><p></p></div>'; wrapper.querySelector('p').textContent = res.mensagem; return; }
       estado.questao = res.questao; estado.requestId = null; estado.esgotados = res.topicos_esgotados || [];
       wrapper.innerHTML = res.html;
+      if (window.GabariteiMath) window.GabariteiMath.renderizarMatematica(wrapper);
       if (!estado.excluir.includes(res.questao.id_questao)) estado.excluir.push(res.questao.id_questao);
       reiniciarCronometro();
     } catch (e) {
@@ -75,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const feed = $('#feedback-resposta'); feed.classList.remove('d-none'); feed.classList.add(res.correta ? 'border-success' : 'border-danger');
       $('#feedback-titulo').textContent = res.correta ? 'Você acertou!' : `Você errou. A correta era ${res.letra_correta}.`;
       $('#feedback-comentario').textContent = res.comentario || 'Sem comentário.'; botao.classList.add('d-none');
+      if (window.GabariteiMath) window.GabariteiMath.renderizarMatematica(feed);
       progresso(res.progresso_sessao, res.progresso_ciclo, res.numero_ciclo);
       const topico = estado.questao.id_topico; estado.ultimos = estado.ultimos.concat([topico]).slice(-3);
       if (res.ciclo_avancou) aviso(`Ciclo ${res.numero_ciclo} iniciado com novas cotas.`, 'success');

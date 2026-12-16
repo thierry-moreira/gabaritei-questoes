@@ -51,6 +51,11 @@ COLUNAS_COMENTARIO_PUBLICO = (
 MAX_ID_HISTORICO = 2_147_483_647
 MAX_ID_QUESTAO = 9_007_199_254_740_991
 
+REGRAS_LATEX_KATEX = (
+    "- Trigonometria: use somente comandos nativos do KaTeX: \\sin, \\cos, \\tan, \\sec, \\csc e \\cot. NUNCA use \\sen, \\tg, \\cotg ou \\cosec.\n"
+    "- Escreva TODOS os expoentes com ^{...} e TODOS os subscritos com _{...}. Não use caracteres Unicode sobrescritos ou subscritos (ex.: ² ou ₃).\n"
+)
+
 # Catálogo fechado também validado pela Edge Function secure-global-write.
 TIPOS_ERRO_QUESTAO = {
     'Gabarito Errado',
@@ -185,8 +190,8 @@ def responder_questao():
                     return campo
         return None
 
+    historico_gravado = False
     try:
-        historico_gravado = False
         while True:
             try:
                 _inserir_historico(dados_historico)
@@ -543,9 +548,8 @@ def buscar_comentarios(id_questao):
 def salvar_comentario():
     dados = request.get_json(silent=True) or {}
 
-    try:
-        id_questao = int(dados.get('id_questao'))
-    except (TypeError, ValueError):
+    id_questao = _id_questao_positivo(dados.get('id_questao'))
+    if id_questao is None:
         return jsonify({"success": False, "error": "Questão inválida."}), 400
 
     texto, erro_texto = validar_texto_comentario(dados.get('texto'))
@@ -788,11 +792,12 @@ def ia_explica():
             "1. PROIBIDO usar '>' ou '|' no início das linhas. Use parágrafos normais ou bullet points (•).\n"
             "2. Estilo de parágrafo: Escreva de forma contínua. Evite listas numeradas longas se puder explicar em um parágrafo robusto.\n"
             "3. **Matemática (LaTeX)**: Regras CRÍTICAS:\n"
-            "   - Use $ ... $ para fórmulas no meio do texto (inline).\n"
-            "   - Use $$ ... $$ para fórmulas destacadas (bloco).\n"
-            "   - NUNCA escreva frações ou contas sem usar os símbolos $.\n"
-            "   - Palavras dentro de fórmulas DEVEM usar \\text{...} (ex: $$ P(\\text{consoante}) = \\frac{3}{4} $$). Isso é obrigatório para ficar legível.\n"
-            "4. **Valores Monetários**: Use 'R$ 10,00' normalmente. O sistema protegerá o símbolo do Real.\n"
+            "   - Use \\( ... \\) para fórmulas no meio do texto (inline).\n"
+            "   - Use \\[ ... \\] para fórmulas destacadas (bloco).\n"
+            "   - NUNCA escreva frações ou contas sem delimitadores LaTeX e NUNCA use cifrão ($).\n"
+            "   - Palavras dentro de fórmulas DEVEM usar \\text{...} (ex: \\[ P(\\text{consoante}) = \\frac{3}{4} \\]). Isso é obrigatório para ficar legível.\n"
+            + REGRAS_LATEX_KATEX +
+            "4. **Valores Monetários**: Use 'R$ 10,00' normalmente. O sistema não interpreta o cifrão como fórmula.\n"
             "5. Destaque termos técnicos usando tags HTML <b>...</b> (ex: <b>Termo Técnico</b>). PROIBIDO usar asteriscos (**) para negrito.\n"
             "6. Se a questão tiver fórmulas, explique o passo a passo matemático usando LaTeX impecável.\n"
             "7. Mantenha o tom profissional e encorajador.\n"
@@ -987,7 +992,8 @@ def ia_gerar_estudo():
                 "- Não invente fundamentos legais. Se não tiver certeza, omita.\n"
                 "- Priorize exatidão jurídica.\n\n"
                 "FORMATAÇÃO:\n"
-                "- **Matemática**: Use LaTeX OBRIGATORIAMENTE entre \\( ... \\) ou \\[ ... \\]. NUNCA use cifrão ($). Comandos como \\boxed devem estar dentro dos delimitadores. Use \\\\ para quebras de linha internas em LaTeX.\n\n"
+                "- **Matemática**: Use LaTeX OBRIGATORIAMENTE entre \\( ... \\) ou \\[ ... \\]. NUNCA use cifrão ($). Comandos como \\boxed devem estar dentro dos delimitadores. Use \\\\ para quebras de linha internas em LaTeX.\n"
+                + REGRAS_LATEX_KATEX + "\n"
                 "CRITÉRIO DE QUALIDADE:\n"
                 "A resposta deve ser útil para revisão de prova (nível véspera)."
             )
@@ -1016,6 +1022,7 @@ def ia_gerar_estudo():
                 "- Priorize exatidão.\n\n"
                 "FORMATAÇÃO:\n"
                 "- **Matemática**: Use LaTeX OBRIGATORIAMENTE entre \\( ... \\) ou \\[ ... \\]. NUNCA use cifrão ($). NUNCA use [ ou ] fora dos delimitadores LaTeX.\n"
+                + REGRAS_LATEX_KATEX +
                 "- **Destaque**: Use tags HTML <b>...</b> para enfatizar palavras-chave. PROIBIDO usar asteriscos (**).\n"
                 "- **Markdown**: PROIBIDO usar qualquer sintaxe Markdown para formatação.\n\n"
                 "OBJETIVO FINAL:\n"

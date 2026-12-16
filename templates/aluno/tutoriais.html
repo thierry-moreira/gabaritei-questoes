@@ -588,17 +588,8 @@
         if (iaTab) {
             iaTab.addEventListener('shown.bs.tab', function () {
                 const iaContent = document.getElementById('content-ia');
-                if (iaContent && typeof renderMathInElement === 'function') {
-                    renderMathInElement(iaContent, {
-                        delimiters: [
-                            { left: '$$', right: '$$', display: true },
-                            { left: '$', right: '$', display: false },
-                            { left: '\\(', right: '\\)', display: false },
-                            { left: '\\[', right: '\\]', display: true }
-                        ],
-                        throwOnError: false,
-                        strict: "ignore"
-                    });
+                if (iaContent && window.GabariteiMath) {
+                    window.GabariteiMath.renderizarMatematica(iaContent);
                 }
             });
         }
