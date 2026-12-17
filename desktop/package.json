@@ -29,7 +29,28 @@
     "extraResources": [
       {
         "from": "../dist_backend/GabariteiAluno",
-        "to": "backend"
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!**/__tests__${/*}",
+          "!**/tests${/*}",
+          "!**/test${/*}",
+          "!**/docs${/*}",
+          "!**/examples${/*}",
+          "!**/__pycache__${/*}",
+          "!**/*.test.js",
+          "!**/*.pyc",
+          "!**/*.map",
+          "!**/.env",
+          "!**/.env.*",
+          "!**/package-lock.json",
+          "!**/jest.config.js",
+          "!**/.pre-commit-config.yaml",
+          "!**/*.sql",
+          "!**/*.pdf",
+          "!**/_internal/static/index.png",
+          "!**/_internal/static/imagens${/*}"
+        ]
       }
     ],
     "win": {

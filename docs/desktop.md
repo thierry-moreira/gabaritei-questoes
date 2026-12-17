@@ -54,13 +54,16 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 Fases (idempotentes):
 
 1. **Backend — PyInstaller** de `app.py` → `dist_backend/GabariteiAluno/GabariteiAluno.exe` (+ `_internal/`), com `templates/` e `static/` via `--add-data`. O exe mantém o console de propósito: o shell o spawna com `windowsHide` (nenhuma janela aparece) e captura os logs do Flask pelos pipes — com `--noconsole` o `sys.stdout` seria `None` e os `print()` das rotas estourariam. O `.env` não entra no bundle — as credenciais chegam pelas variáveis de ambiente do shell;
-2. **Instalador — electron-builder NSIS** → `desktop/dist/Gabaritei.exe` (+ `win-unpacked/` portátil). O `extraResources` leva o backend inteiro para `resources/backend/`, e o `app.asar` contém somente `main.js` e `preload.js`. O PDF usa o Chromium do Electron, sem WeasyPrint ou runtime GTK.
+2. **Limpeza e verificação do backend** — `Remove-BackendDevelopmentFiles` remove testes, documentação, exemplos, screenshots usados apenas no README, source maps, migrations, caches e qualquer `.env`. A função falha se encontrar arquivos proibidos restantes ou se faltar um asset obrigatório da interface; licenças de terceiros são preservadas;
+3. **Instalador — electron-builder NSIS** → `desktop/dist/Gabaritei.exe` (+ `win-unpacked/` portátil). O `extraResources` leva o backend para `resources/backend/` com uma segunda barreira de filtros contra arquivos de desenvolvimento, e o `app.asar` contém somente `main.js` e `preload.js`. O PDF usa o Chromium do Electron, sem WeasyPrint ou runtime GTK.
+
+4. **Limpeza dos intermediários** — após o electron-builder, o pipeline remove `build_backend/` e `GabariteiAluno.spec`. `dist_backend/` é preservado para inspeção e futuras builds, junto do instalador e do portátil.
 
 > [!IMPORTANT]
 > **Python 3.15 + ABI `abi3t`:** o `build.ps1` copia `python3t.dll` de `<base>\abi3t-compat\` para `_internal/` via `--add-binary`. Extensões compiladas para a ABI estável `abi3t` (como `cryptography/hazmat/bindings/_rust.pyd`) dependem dessa DLL; sem ela o backend PyInstaller falha no import (`ImportError: DLL load failed while importing _rust`) e o shell fica sem servidor — a janela nunca abre.
 
 > [!NOTE]
-> O nome final do instalador vem de `nsis.artifactName` no `desktop/package.json` (`Gabaritei.${ext}` → `Gabaritei.exe`). A mensagem impressa ao final do `build.ps1` ainda cita o padrão antigo `GabariteiAluno-Setup-*.exe`.
+> O nome final do instalador vem de `nsis.artifactName` no `desktop/package.json` (`Gabaritei.${ext}` → `Gabaritei.exe`), e a mensagem final do `build.ps1` informa esse mesmo caminho.
 
 ### PDF e impressão (client-side)
 
