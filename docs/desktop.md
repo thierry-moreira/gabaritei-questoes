@@ -43,7 +43,7 @@ Cada linha é um JSON com apenas `timestamp` UTC, `rota` e `status`. Não são r
 Get-Content "$env:APPDATA\Gabaritei Aluno\endpoints_legados.log" -Wait
 ```
 
-Se não houver chamadas durante o período de observação de 7–30 dias, a rota e seus helpers poderão ser removidos sem migration ou alteração no banco.
+Se não houver chamadas durante o período de observação de 7–30 dias, a rota e seus helpers poderão ser removidos sem migration ou alteração no banco. Em 16/12/2026 não havia log local, mas a observação iniciada em 12/12 ainda não completava sete dias; a remoção ficou adiada até pelo menos 19/12, condicionada à ausência de chamadas em todos os ambientes.
 
 ## Build (pipeline único: `desktop\build.ps1`)
 

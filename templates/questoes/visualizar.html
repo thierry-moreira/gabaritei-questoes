@@ -73,7 +73,7 @@
 {# Cronômetro da sessão de estudo do caderno #}
 <script src="{{ url_for('static', filename='js/caderno_timer.js') }}"></script>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
 // Lógica específica desta página (Remoção do caderno)
 function removerDoCaderno(idQuestao, idCaderno) {
     const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';

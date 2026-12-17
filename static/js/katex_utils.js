@@ -30,11 +30,17 @@
         '⁹': '9',
     });
 
+    // Aliases legados e comandos nativos convergem para a nomenclatura usada
+    // no Brasil. \cos e \sec permanecem nativos: já exibem cos e sec.
     const MACROS_TRIGONOMETRICAS = Object.freeze({
-        '\\sen': '\\sin',
-        '\\tg': '\\tan',
-        '\\cotg': '\\cot',
-        '\\cosec': '\\csc',
+        '\\sen': '\\operatorname{sen}',
+        '\\sin': '\\operatorname{sen}',
+        '\\tg': '\\operatorname{tan}',
+        '\\tan': '\\operatorname{tan}',
+        '\\cotg': '\\operatorname{cotg}',
+        '\\cot': '\\operatorname{cotg}',
+        '\\cosec': '\\operatorname{cosec}',
+        '\\csc': '\\operatorname{cosec}',
     });
 
     function normalizarLatex(latex) {
@@ -55,6 +61,7 @@
             ],
             throwOnError: false,
             strict: 'ignore',
+            trust: false,
             // O KaTeX pode modificar o objeto de macros; uma cópia por chamada
             // evita que uma fórmula altere a renderização das seguintes.
             macros: { ...MACROS_TRIGONOMETRICAS },

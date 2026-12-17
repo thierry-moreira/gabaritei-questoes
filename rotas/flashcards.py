@@ -2,6 +2,7 @@ from flask import Blueprint, render_template, request, jsonify, redirect, url_fo
 from banco_dados_aluno import supabase
 from extensoes import limiter
 from utils import safe_execute, aluno_required
+from sanitizacao import sanitizar_html_rico
 from flask_login import current_user
 from datetime import datetime, timedelta
 from postgrest import CountMethod
@@ -114,21 +115,35 @@ def criar_categoria():
 @flashcards_bp.route('/api/flashcards/criar', methods=['POST'])
 @aluno_required
 def criar_card():
-    dados = request.get_json()
+    dados = request.get_json(silent=True) or {}
+    if not isinstance(dados, dict):
+        return jsonify({"success": False, "error": "Payload inválido."}), 400
+
     id_cat = dados.get('id_categoria')
     frente = dados.get('frente')
     verso = dados.get('verso')
-    
-    if not frente or not verso: 
+
+    if (not id_cat or not isinstance(frente, str) or not isinstance(verso, str)
+            or not frente.strip() or not verso.strip()):
         return jsonify({"success": False, "error": "Campos obrigatórios"}), 400
     
     try:
         user_id_str = str(current_user.id)
+        res_categoria = safe_execute(
+            supabase.table("flashcard_categorias")
+            .select("id_categoria")
+            .eq("id_categoria", id_cat)
+            .eq("id_usuario", user_id_str)
+            .maybe_single()
+        )
+        if not res_categoria or not res_categoria.data:
+            return jsonify({"success": False, "error": "Categoria não encontrada."}), 404
+
         query = supabase.table("flashcards").insert({
             "id_usuario": user_id_str,
             "id_categoria": id_cat,
-            "frente": frente,
-            "verso": verso,
+            "frente": sanitizar_html_rico(frente),
+            "verso": sanitizar_html_rico(verso),
             "proxima_revisao": datetime.now().isoformat()
         })
         res = safe_execute(query)

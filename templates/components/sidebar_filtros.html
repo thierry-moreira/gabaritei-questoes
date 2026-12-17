@@ -177,7 +177,7 @@
                                 <a href="{{ url_for(endpoint) }}?{{ filtro.url_params | safe }}" class="filter-chip-name text-decoration-none" title="Aplicar: {{ filtro.nome_filtro }}">
                                     {{ filtro.nome_filtro }}
                                 </a>
-                                <button type="button" class="filter-chip-delete" onclick="deletarFiltro('{{ filtro.id }}')" title="Excluir este filtro">
+                                <button type="button" class="filter-chip-delete" data-acao="deletarFiltro" data-args='{{ [filtro.id]|tojson }}' title="Excluir este filtro">
                                     <i class="bi bi-trash3-fill"></i>
                                 </button>
                             </div>

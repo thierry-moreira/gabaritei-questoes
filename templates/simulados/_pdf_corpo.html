@@ -29,15 +29,15 @@
                             <div class="enunciado">
                                 {% if q.texto_base %}
                                     <div style="font-style: italic; color: #666; font-size: 9.5pt; margin-bottom: 5px;">
-                                        {{ q.texto_base | safe }}
+                                        {{ q.texto_base | rich_html }}
                                     </div>
                                 {% endif %}
-                                {{ q.enunciado | safe }}
+                                {{ q.enunciado | rich_html }}
                             </div>
                             
                             {% for alt in q.alternativas_questao %}
                             <div class="alternativa">
-                                <strong>{{ alt.letra }})</strong> {{ alt.texto_alternativa | safe }}
+                                <strong>{{ alt.letra }})</strong> {{ alt.texto_alternativa | rich_html }}
                             </div>
                             {% endfor %}
                         </div>

@@ -14,13 +14,19 @@ const FORMULAS_LEGADAS = [
     '\\cosec x',
 ];
 
-function renderizarComConfiguracao(latex) {
+function renderizarComConfiguracao(latex, output = 'htmlAndMathml') {
     const opcoes = criarOpcoesKatex();
     return katex.renderToString(opcoes.preProcess(latex), {
         macros: opcoes.macros,
         strict: opcoes.strict,
+        trust: opcoes.trust,
         throwOnError: true,
+        output,
     });
+}
+
+function extrairNomesMathML(html) {
+    return Array.from(html.matchAll(/<mi(?:\s[^>]*)?>(.*?)<\/mi>/g), (match) => match[1]);
 }
 
 describe('compatibilidade matemática do ambiente do aluno', () => {
@@ -34,10 +40,10 @@ describe('compatibilidade matemática do ambiente do aluno', () => {
     });
 
     test('usa no teste a mesma versão de KaTeX carregada pelo aluno', () => {
-        expect(katex.version).toBe('0.16.8');
+        expect(katex.version).toBe('0.19.1');
     });
 
-    test('reproduz a causa original: KaTeX 0.16.8 não reconhece \\sen sem macro', () => {
+    test('reproduz a causa original: KaTeX não reconhece \\sen sem macro', () => {
         expect(() => katex.renderToString('\\sen x', { throwOnError: true }))
             .toThrow(/Undefined control sequence: \\sen/);
     });
@@ -47,6 +53,24 @@ describe('compatibilidade matemática do ambiente do aluno', () => {
 
         expect(html).toContain('class="katex"');
         expect(html).not.toContain('katex-error');
+    });
+
+    test.each([
+        ['\\sen^{2}x+\\sin x', 'sen', 2],
+        ['\\sen² x', 'sen', 1],
+        ['\\tg x+\\tan x', 'tan', 2],
+        ['\\cos x', 'cos', 1],
+        ['\\cotg x+\\cot x', 'cotg', 2],
+        ['\\cosec x+\\csc x', 'cosec', 2],
+        ['\\sec x', 'sec', 1],
+    ])('exibe a nomenclatura brasileira em %s', (formula, nomeEsperado, quantidade) => {
+        const mathml = renderizarComConfiguracao(formula, 'mathml');
+        const nomes = extrairNomesMathML(mathml);
+
+        expect(nomes.filter((nome) => nome === nomeEsperado)).toHaveLength(quantidade);
+        expect(nomes).not.toContain('sin');
+        expect(nomes).not.toContain('cot');
+        expect(nomes).not.toContain('csc');
     });
 
     test.each([
@@ -70,10 +94,14 @@ describe('compatibilidade matemática do ambiente do aluno', () => {
         const opcoes = criarOpcoesKatex();
 
         expect(opcoes.macros).toEqual({
-            '\\sen': '\\sin',
-            '\\tg': '\\tan',
-            '\\cotg': '\\cot',
-            '\\cosec': '\\csc',
+            '\\sen': '\\operatorname{sen}',
+            '\\sin': '\\operatorname{sen}',
+            '\\tg': '\\operatorname{tan}',
+            '\\tan': '\\operatorname{tan}',
+            '\\cotg': '\\operatorname{cotg}',
+            '\\cot': '\\operatorname{cotg}',
+            '\\cosec': '\\operatorname{cosec}',
+            '\\csc': '\\operatorname{cosec}',
         });
         expect(opcoes.delimiters).toEqual([
             { left: '$$', right: '$$', display: true },
@@ -81,6 +109,7 @@ describe('compatibilidade matemática do ambiente do aluno', () => {
             { left: '\\[', right: '\\]', display: true },
         ]);
         expect(opcoes.delimiters.some((item) => item.left === '$')).toBe(false);
+        expect(opcoes.trust).toBe(false);
     });
 
     test('auto-render processa a questão 4241 e mantém dinheiro e $x$ intactos', () => {
@@ -109,6 +138,21 @@ describe('compatibilidade matemática do ambiente do aluno', () => {
         expect(container.querySelectorAll('.katex')).toHaveLength(2);
         expect(container.querySelectorAll('.katex-display')).toHaveLength(1);
         expect(container.querySelectorAll('.katex-error')).toHaveLength(0);
+    });
+
+    test('mantém fórmula inválida visível e renderiza o restante da página', () => {
+        const container = document.createElement('div');
+        const barra = String.fromCharCode(92);
+        container.textContent = `Antes ${barra}(${barra}comandoInvalido x${barra}), depois ${barra}(${barra}sen x${barra}) e fim.`;
+        document.body.appendChild(container);
+
+        expect(() => renderizarMatematica(container)).not.toThrow();
+        expect(container.querySelectorAll('.katex')).toHaveLength(2);
+        expect(container.querySelectorAll('.katex-html')).toHaveLength(2);
+        expect(container.textContent).toContain('\\comandoInvalido');
+        expect(container.textContent).toContain('depois');
+        expect(container.textContent).toContain('fim.');
+        expect(container.innerHTML).toContain('<mi mathvariant="normal">sen</mi>');
     });
 
     test('informa indisponibilidade sem quebrar quando o auto-render não carregou', () => {

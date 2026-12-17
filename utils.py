@@ -4,7 +4,7 @@ import logging
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from flask import redirect, url_for, session
+from flask import redirect, url_for
 from flask_login import current_user
 from typing import Any
 from banco_dados_aluno import supabase
@@ -157,7 +157,11 @@ def aluno_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if not current_user.is_authenticated or current_user.role != 'aluno':
-            logger.warning(f"🔍 aluno_required BLOCKED: is_authenticated={current_user.is_authenticated}, role={getattr(current_user, 'role', 'N/A')}, session={dict(session)}")
+            logger.warning(
+                "🔍 aluno_required BLOCKED: is_authenticated=%s, role=%s",
+                current_user.is_authenticated,
+                getattr(current_user, 'role', 'N/A'),
+            )
             return redirect(url_for('auth.login_aluno'))
         return f(*args, **kwargs)
     return decorated_function

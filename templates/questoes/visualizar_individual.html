@@ -49,13 +49,13 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_questoes.css') }}" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/aluno_questoes.css') }}">
 {% endblock %}
 
 {% block content %}
 
 {% if not current_user.is_authenticated %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     // Força o modo claro para visitantes não autenticados (SEO/Página Pública)
     document.documentElement.setAttribute('data-bs-theme', 'light');
     const emergencyStyle = document.getElementById('theme-emergency-style');

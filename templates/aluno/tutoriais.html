@@ -101,6 +101,7 @@
         font-weight: 600;
         text-transform: uppercase;
     }
+
 </style>
 
 <div class="container mt-4 mb-5" style="max-width: 1000px;">
@@ -138,7 +139,7 @@
                 </div>
                 <span class="step-number">Passo 02</span>
                 <h5 class="fw-bold">Prática Deliberada</h5>
-                <p class="text-secondary small mb-0">Resolva simulados personalizados. Treine com o tempo real de prova e aprenda com o erro através das explicações da IA e dos comentários da comunidade.</p>
+                <p class="text-secondary small mb-0">Monte simulados sob medida ou deixe o Edital em Questão escolher a próxima questão com base no seu desempenho, com treino cronometrado e feedback imediato.</p>
             </div>
         </div>
         <div class="col-md-4">
@@ -148,7 +149,7 @@
                 </div>
                 <span class="step-number">Passo 03</span>
                 <h5 class="fw-bold">Análise de Dados</h5>
-                <p class="text-secondary small mb-0">Use o Raio-X para identificar seus pontos cegos. O sistema mostra onde você precisa reforçar a teoria para não perder pontos.</p>
+                <p class="text-secondary small mb-0">Acompanhe o Raio-X, o dashboard de cada edital e o ranking dos simulados para descobrir onde focar e como sua nota evoluiria se a prova fosse hoje.</p>
             </div>
         </div>
     </div>
@@ -184,23 +185,28 @@
             <div class="row g-4">
                 <div class="col-md-12">
                     <div class="p-5 rounded-4 border shadow-sm" style="background-color: var(--card-bg); border-color: var(--border-color) !important;">
-                        <h4 class="fw-bold mb-4 text-primary"><i class="bi bi-cpu me-2"></i> Tecnologia de Simulação Inteligente</h4>
+                        <h4 class="fw-bold mb-2 text-primary"><i class="bi bi-journal-check me-2"></i> Central de Simulados</h4>
+                        <p class="text-secondary small mb-4">
+                            A Central reúne os <b>Simulados da Comunidade</b> (provas públicas de qualquer aluno) e os <b>Meus Simulados Privados</b>.
+                            Clique em <b>Criar Meu Simulado</b> para montar uma prova sob medida e depois iniciá-la, baixar o PDF, consultar o ranking (quando pública) ou excluí-la (apenas o criador pode excluir).
+                        </p>
                         
-                        <div class="row g-4 mb-5">
+                        <div class="row g-4 mb-4">
                             <!-- Coluna 1: Personalização -->
                             <div class="col-lg-4">
                                 <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
                                     <div class="feature-icon bg-primary bg-opacity-20 text-primary mb-3" style="width: 40px; height: 40px;">
-                                        <i class="bi bi-filter-right"></i>
+                                        <i class="bi bi-sliders"></i>
                                     </div>
-                                    <h6 class="fw-bold">1. Personalização Total</h6>
-                                    <p class="small text-secondary">Crie provas sob medida filtrando por:</p>
-                                    <ul class="small text-secondary ps-3">
-                                        <li>Bancas e Órgãos específicos.</li>
-                                        <li>Nível de escolaridade e cargos.</li>
-                                        <li>Anos (ex: apenas questões de 2024).</li>
-                                        <li>Múltiplas matérias em uma só prova.</li>
+                                    <h6 class="fw-bold">1. Montagem Personalizada</h6>
+                                    <p class="small text-secondary mb-2">No modal de criação você define:</p>
+                                    <ul class="small text-secondary ps-3 mb-2">
+                                        <li class="mb-1"><b>Título</b>, <b>visibilidade</b> (Público com ranking ou Privado, só para mim) e <b>escolaridade</b> da prova.</li>
+                                        <li class="mb-1"><b>Filtros opcionais:</b> bancas, órgãos/cargos (marcar o órgão seleciona os cargos), anos e tipo de questão (Múltipla Escolha ou Certo/Errado).</li>
+                                        <li class="mb-1"><b>Composição:</b> adicione quantas disciplinas quiser (ou "Qualquer matéria (Geral)"), escolha assuntos/subassuntos da matéria e a <b>quantidade de questões</b> de cada bloco (1 a 500, padrão 5).</li>
+                                        <li><b>Sorteio equilibrado:</b> dentro de cada bloco, o sistema procura cobrir os valores marcados nos filtros, completa as vagas restantes com sorteio aleatório sem repetir questões do bloco e embaralha a ordem da prova ao iniciá-la.</li>
                                     </ul>
+                                    <p class="small text-secondary mb-0">Cada bloco sorteia até a quantidade pedida, limitado às questões disponíveis no pool. Se nenhuma questão for encontrada com os filtros escolhidos, o simulado não é criado e um aviso é exibido.</p>
                                 </div>
                             </div>
 
@@ -210,26 +216,29 @@
                                     <div class="feature-icon bg-success bg-opacity-20 text-success mb-3" style="width: 40px; height: 40px;">
                                         <i class="bi bi-laptop"></i>
                                     </div>
-                                    <h6 class="fw-bold">2. Estude Onde Quiser</h6>
-                                    <p class="small text-secondary">Você decide como quer praticar:</p>
-                                    <ul class="small text-secondary ps-3">
-                                        <li class="mb-2"><b>Simulado Online:</b> Interface de prova real com correção instantânea ao finalizar.</li>
-                                        <li><b>Exportar PDF:</b> Baixe a prova formatada para imprimir e treinar o preenchimento do gabarito físico.</li>
+                                    <h6 class="fw-bold">2. Prova Online</h6>
+                                    <p class="small text-secondary mb-2">Ao clicar em <b>Iniciar Prova</b> (ou <b>Iniciar Agora</b> nos privados):</p>
+                                    <ul class="small text-secondary ps-3 mb-2">
+                                        <li class="mb-1">A prova abre com <b>cronômetro</b> no topo (horas:minutos:segundos) e as questões no card completo, com texto de apoio, imagens e alternativas.</li>
+                                        <li class="mb-1">Você pode usar a <b>tesoura</b> para riscar alternativas que já descartou e reduzir o ruído visual.</li>
+                                        <li class="mb-1">Ao terminar, clique em <b>Entregar e Ver Minha Nota</b> e confirme. A correção é imediata.</li>
+                                        <li>Simulados <b>públicos</b> podem ser feitos por qualquer aluno autenticado; os <b>privados</b> ficam disponíveis apenas para você.</li>
                                     </ul>
                                 </div>
                             </div>
 
-                            <!-- Coluna 3: Ranking -->
+                            <!-- Coluna 3: Ranking e Resultado -->
                             <div class="col-lg-4">
                                 <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
                                     <div class="feature-icon bg-warning bg-opacity-20 text-warning mb-3" style="width: 40px; height: 40px;">
                                         <i class="bi bi-trophy-fill"></i>
                                     </div>
-                                    <h6 class="fw-bold">3. Ranking da Comunidade</h6>
-                                    <p class="small text-secondary">Ao criar um simulado <b>Público</b>:</p>
-                                    <ul class="small text-secondary ps-3">
-                                        <li class="mb-2">Sua prova fica disponível para todos os alunos.</li>
-                                        <li>O sistema gera um ranking automático com as notas de quem participou.</li>
+                                    <h6 class="fw-bold">3. Resultado, PDF e Ranking</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Resultado:</b> nota de 0 a 10, total de acertos e erros, com botão <b>Imprimir Resultado</b> e <b>Ver PDF da Prova</b>.</li>
+                                        <li class="mb-1"><b>Ranking:</b> nos simulados <b>públicos</b>, o ranking é aberto aos alunos autenticados — a página de ranking exibe os top 50 resultados (com o selo "Você" na sua linha) e a tela de resultado exibe o top 10, destacando a sua linha. Nos <b>privados</b>, o ranking fica restrito ao criador.</li>
+                                        <li class="mb-1"><b>Exclusão:</b> o criador pode excluir o próprio simulado na listagem (com confirmação).</li>
+                                        <li>Simulados privados de outros alunos não são exibidos nem acessíveis por ID.</li>
                                     </ul>
                                 </div>
                             </div>
@@ -237,18 +246,21 @@
 
                         <div class="row g-4">
                             <div class="col-md-6">
-                                <div class="p-4 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-20">
-                                    <h6 class="fw-bold"><i class="bi bi-scissors text-danger me-2"></i> Ferramenta de Descarte</h6>
+                                <div class="p-4 rounded-4 h-100 bg-primary bg-opacity-10 border border-primary border-opacity-20">
+                                    <h6 class="fw-bold"><i class="bi bi-file-earmark-pdf text-primary me-2"></i> PDF Navegável</h6>
                                     <p class="text-secondary small mb-0">
-                                        Durante a prova online, use o ícone da tesoura para "riscar" alternativas que você sabe que estão erradas. Isso reduz o ruído visual e te ajuda a focar na resposta correta.
+                                        O PDF fica disponível pelo ícone de PDF nos cards do simulado e pelo botão <b>Ver PDF da Prova</b> no resultado.
+                                        Ele abre uma <b>prévia navegável</b> com o botão <b>Imprimir / Salvar PDF</b> — no navegador abre a impressão para salvar em PDF e no app desktop usa a exportação em PDF.
+                                        O documento traz as questões com suporte a fórmulas (KaTeX) e o <b>Gabarito Oficial ao final</b>.
                                     </p>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="p-4 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-20">
-                                    <h6 class="fw-bold"><i class="bi bi-check-circle-fill text-success me-2"></i> Resultado Detalhado</h6>
+                                <div class="p-4 rounded-4 h-100 bg-success bg-opacity-10 border border-success border-opacity-20">
+                                    <h6 class="fw-bold"><i class="bi bi-scissors text-success me-2"></i> Ferramenta de Descarte</h6>
                                     <p class="text-secondary small mb-0">
-                                        Após finalizar, receba uma nota de 0 a 10 e veja exatamente quais questões acertou ou errou, com acesso direto aos comentários dos professores e da comunidade.
+                                        Durante a prova online, use o ícone da tesoura para "riscar" alternativas que você sabe que estão erradas.
+                                        A alternativa fica visualmente eliminada, reduzindo o ruído e ajudando você a focar na resposta correta.
                                     </p>
                                 </div>
                             </div>
@@ -263,53 +275,184 @@
             <div class="row g-4">
                 <div class="col-md-12">
                     <div class="p-5 rounded-4 border shadow-sm" style="background-color: var(--card-bg); border-color: var(--border-color) !important;">
-                        <div class="row align-items-center">
-                            <div class="col-lg-6">
-                                <span class="badge bg-success mb-3 py-2 px-3 rounded-pill fw-bold" style="font-size: 0.7rem;">MÉTODO PROGRESSIVO</span>
-                                <h4 class="fw-bold">Domine o Edital por Completo</h4>
-                                <p class="text-secondary">O <b>Edital em Questão</b> transforma o documento burocrático do concurso em um plano de ação dinâmico.</p>
-                                <ul class="list-unstyled mt-4">
-                                    <li class="mb-3 d-flex align-items-start">
-                                        <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 28px; height: 28px; flex-shrink: 0; font-size: 0.8rem;">1</div>
-                                        <p class="text-secondary small mb-0"><b>Mapeamento:</b> O sistema identifica cada tópico do edital e vincula às questões correspondentes.</p>
-                                    </li>
-                                    <li class="mb-3 d-flex align-items-start">
-                                        <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 28px; height: 28px; flex-shrink: 0; font-size: 0.8rem;">2</div>
-                                        <p class="text-secondary small mb-0"><b>Evolução:</b> Conforme você resolve questões, a barra de progresso do tópico avança.</p>
-                                    </li>
-                                    <li class="d-flex align-items-start">
-                                        <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm" style="width: 28px; height: 28px; flex-shrink: 0; font-size: 0.8rem;">3</div>
-                                        <p class="text-secondary small mb-0"><b>Alerta de Revisão:</b> Se seu desempenho cair em um tópico, o sistema sugere que você retorne a ele antes de avançar.</p>
-                                    </li>
-                                </ul>
+                        <span class="badge bg-success mb-3 py-2 px-3 rounded-pill fw-bold" style="font-size: 0.7rem;">EDITAL EM QUESTÃO · V2</span>
+                        <h4 class="fw-bold">Do edital ao treino diário, guiado pelos seus dados</h4>
+                        <p class="text-secondary">
+                            O <b>Edital em Questão</b> transforma o conteúdo programático em um plano de estudos adaptativo:
+                            você monta a estrutura do edital, define pesos e preferências, estuda em sessões escolhidas pelo motor e acompanha um dashboard completo.
+                            Cada edital tem <b>histórico isolado</b>: as métricas consideram apenas as respostas registradas naquele edital (respostas antigas do banco geral ou de cadernos não entram, e não há backfill).
+                        </p>
+
+                        <h5 class="fw-bold mt-5 mb-3"><i class="bi bi-magic text-success me-2"></i> 1. Monte seu edital em 3 passos</h5>
+                        <div class="row g-4 mb-5">
+                            <div class="col-lg-4">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <div class="feature-icon bg-success bg-opacity-20 text-success mb-3" style="width: 40px; height: 40px;">
+                                        <i class="bi bi-ui-checks"></i>
+                                    </div>
+                                    <h6 class="fw-bold">Passo 1 · Conteúdo</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1">Selecione <b>matérias, tópicos e subtópicos</b>. Ao escolher um subtópico, o tópico pai também é incluído no planejamento.</li>
+                                        <li class="mb-1">Se houver modelos publicados, use <b>Começar de um modelo…</b> para pré-preencher a estrutura.</li>
+                                        <li class="mb-1"><b>Importar texto do edital com IA (opcional):</b> cole o conteúdo programático (de 40 a 20.000 caracteres) e clique em <b>Sugerir mapeamento</b>. A IA usa a sua chave configurada em <b>Configurações da Conta → Inteligência Artificial</b>, sugere nomes e o sistema casa com a taxonomia real.</li>
+                                        <li>A sugestão apenas preenche a seleção para você revisar — <b>nada é salvo</b> até concluir o wizard; nomes sem correspondência ficam de fora e podem ser marcados manualmente.</li>
+                                    </ul>
+                                </div>
                             </div>
-                            <div class="col-lg-6 mt-4 mt-lg-0">
-                                <div class="bg-dark bg-opacity-25 p-4 rounded-4 border border-secondary border-opacity-25">
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <h6 class="fw-bold mb-0">Seu Progresso Atual</h6>
-                                        <i class="bi bi-stars text-warning"></i>
+                            <div class="col-lg-4">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <div class="feature-icon bg-primary bg-opacity-20 text-primary mb-3" style="width: 40px; height: 40px;">
+                                        <i class="bi bi-bar-chart-steps"></i>
                                     </div>
-                                    <div class="mb-3">
-                                        <div class="d-flex justify-content-between small mb-1">
-                                            <span>Direito Administrativo</span>
-                                            <span class="fw-bold text-success">85%</span>
-                                        </div>
-                                        <div class="progress" style="height: 8px;">
-                                            <div class="progress-bar bg-success" style="width: 85%"></div>
-                                        </div>
+                                    <h6 class="fw-bold">Passo 2 · Pesos (opcional)</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1">Use <b>Não sei / usar iguais</b> para limpar blocos, quantidades, pontos por questão, bloco e pesos manuais (de matéria e de tópico), mantendo a seleção de conteúdo e voltando aos padrões do cálculo.</li>
+                                        <li class="mb-1">Crie <b>blocos</b> com nome, peso e <b>nota mínima (%)</b>. Eles agrupam matérias e geram alertas de risco no dashboard.</li>
+                                        <li class="mb-1">Na tabela de matérias, informe por matéria: <b>quantidade de questões</b>, <b>pontos por questão</b>, <b>bloco</b>, <b>peso manual</b> e acompanhe a <b>importância prévia</b> calculada ao vivo.</li>
+                                        <li>Em <b>Pesos manuais por tópico (avançado)</b>, você pode sobrescrever a distribuição dentro de cada matéria.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <div class="feature-icon bg-warning bg-opacity-20 text-warning mb-3" style="width: 40px; height: 40px;">
+                                        <i class="bi bi-gear-wide-connected"></i>
                                     </div>
-                                    <div class="mb-3">
-                                        <div class="d-flex justify-content-between small mb-1">
-                                            <span>Língua Portuguesa</span>
-                                            <span class="fw-bold text-warning">42%</span>
-                                        </div>
-                                        <div class="progress" style="height: 8px;">
-                                            <div class="progress-bar bg-warning" style="width: 42%"></div>
-                                        </div>
-                                    </div>
-                                    <div class="p-3 bg-white bg-opacity-5 rounded-3 border border-white border-opacity-10">
-                                        <p class="small text-secondary mb-0"><i class="bi bi-lightbulb-fill text-warning me-2"></i> O sistema recomenda focar em <b>Sintaxe</b> hoje para equilibrar seu desempenho.</p>
-                                    </div>
+                                    <h6 class="fw-bold">Passo 3 · Preferências</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Título</b> (3 a 160 caracteres), <b>banca-alvo</b>, <b>órgão-alvo</b> e <b>cargo-alvo</b>.</li>
+                                        <li class="mb-1"><b>Modalidade</b> e <b>escolaridade</b> funcionam como filtros rígidos no banco; <b>ano mínimo</b> descarta questões mais antigas.</li>
+                                        <li class="mb-1"><b>Data da prova</b> ativa o planejamento por fases; <b>questões por sessão</b> (1 a 100, padrão 20) define o tamanho da sessão.</li>
+                                        <li class="mb-1"><b>Meta diária</b> (opcional, 1 a 500): quando preenchida, o dashboard exibe o selo "Hoje: feitas/meta · faltam restante(s)".</li>
+                                        <li>O wizard mostra um resumo final; <b>Editar</b> preserva o histórico e o ciclo atual.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="fw-bold mt-5 mb-3"><i class="bi bi-lightning-charge text-success me-2"></i> 2. Sessão de estudo guiada</h5>
+                        <div class="row g-4 mb-5">
+                            <div class="col-lg-4">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold">Estudo sem recarregar a página</h6>
+                                    <p class="small text-secondary mb-2">
+                                        Ao clicar em <b>Continuar</b> (ou <b>Estudar</b> no dashboard), a sessão carrega a próxima questão via requisição e troca apenas o card da questão, sem recarregar a página.
+                                    </p>
+                                    <p class="small text-secondary mb-0">
+                                        No topo ficam o link <b>Ver estatísticas</b>, o seletor <b>Modo foco</b>, o campo <b>Sessão</b> com o botão <b>Nova sessão</b> e duas barras de progresso:
+                                        <b>Questão X/Y</b> (sessão) e <b>Ciclo N · %</b> (ciclo).
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold">Cada questão explicada</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1">Um selo mostra a categoria da questão (<b>prioridade</b>, <b>revisão</b> ou <b>cobertura</b>) e o botão <b>Por que esta questão?</b> abre os motivos: importância %, domínio %, dias sem estudar e erros pendentes.</li>
+                                        <li class="mb-1">O cronômetro mede apenas o <b>tempo com a aba visível</b> (o tempo em aba oculta é descontado) e envia o tempo ao responder.</li>
+                                        <li class="mb-1">Você conta com alternativas, tesoura, <b>Comentários</b> da comunidade, <b>IA Explica</b> e <b>Reportar</b>.</li>
+                                        <li>Ao responder, aparece o feedback com a correta e o comentário da questão (ou "Sem comentário.") e o botão <b>Próxima questão</b>.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold">Ciclo, foco e nova sessão</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Modo foco:</b> "Sessão mista" (padrão) ou treino restrito a uma <b>matéria</b> ou <b>tópico</b> (também acessível pelos links "Treinar" e pela matriz do dashboard).</li>
+                                        <li class="mb-1"><b>Nova sessão:</b> zera o contador da sessão e usa o tamanho escolhido no campo Sessão (1 a 100).</li>
+                                        <li class="mb-1">Quando todas as cotas do ciclo são cumpridas, o ciclo avança automaticamente e um aviso informa <b>"Ciclo N iniciado com novas cotas."</b></li>
+                                        <li class="mb-1">Ao completar o tamanho da sessão, aparece <b>Sessão concluída</b>. Se não houver questão elegível, aparece <b>Nenhuma questão disponível</b> com orientação (revisar foco ou aguardar a revisão espaçada).</li>
+                                        <li>Edital pausado ou arquivado não inicia sessão e informa que está pausado ou arquivado.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="fw-bold mt-5 mb-3"><i class="bi bi-bar-chart-line text-success me-2"></i> 3. Dashboard do edital</h5>
+                        <p class="text-secondary small mb-3">Acesse por <b>Estatísticas</b> no card do edital ou por <b>Ver estatísticas</b> dentro da sessão de estudo.</p>
+                        <div class="row g-4 mb-4">
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-speedometer2 text-primary me-2"></i> Resumo e aproveitamento</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1">Cartões com <b>Total de questões</b>, <b>Questões respondidas</b>, <b>Não respondidas</b> e <b>Tempo médio por questão</b>.</li>
+                                        <li class="mb-1"><b>Aproveitamento</b> com gráfico rosquinha e alternância entre <b>Nas respondidas</b> e <b>No total do edital</b>, além de acertos, erros e barras.</li>
+                                        <li><b>Cobertura</b> do edital: respondidas x não respondidas e percentual concluído.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-arrow-repeat text-success me-2"></i> Ciclo atual e metas</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1">Mostra o número do ciclo, <b>% concluído</b>, total de questões nas cotas e uma barra <b>feitas/cota</b> por matéria.</li>
+                                        <li class="mb-1">O botão <b>Reiniciar ciclo</b> inicia um novo ciclo a partir do zero, sem apagar o histórico de respostas.</li>
+                                        <li>No topo do dashboard, um selo exibe a <b>fase de planejamento</b> (padrão, cobertura, reforço ou revisão final); quando há meta diária, outro selo mostra "Hoje: feitas/meta · faltam restante(s)".</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-clipboard2-pulse text-warning me-2"></i> Se a prova fosse hoje</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1">Mostra a <b>nota projetada</b> e a <b>cobertura ponderada pelo peso</b>; com poucas respostas (menos de 20), sinaliza estimativa de baixa confiança.</li>
+                                        <li class="mb-1">Exibe a nota projetada de cada <b>bloco</b>; quando o bloco tem nota mínima, mostra o selo <b>Risco verde/amarelo/vermelho · mínimo X%</b> (amarelo quando falta menos de 10 p.p. para o mínimo; vermelho quando fica abaixo dele).</li>
+                                        <li>Os mesmos <b>riscos de eliminação</b> aparecem no card do edital na listagem.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-grid-3x3-gap text-danger me-2"></i> Matriz e prioridades</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Matriz importância × domínio:</b> gráfico de dispersão; clique em um tópico para treiná-lo em modo foco. Alta importância com baixo domínio indica a zona de foco.</li>
+                                        <li class="mb-1"><b>Próximas prioridades:</b> até 10 tópicos com botão <b>Treinar</b> e os indicadores <b>Peso</b> (importância), <b>acerto</b> (domínio), <b>nunca estudado</b> ou <b>N dias sem estudar</b> e <b>erros pendentes</b>.</li>
+                                        <li>Os links "Treinar" abrem a sessão já com foco no tópico correspondente.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-exclamation-triangle text-warning me-2"></i> Pontos de atenção e banco</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Pontos de atenção:</b> tópicos com pelo menos 5 respostas e domínio abaixo de 60%, ou que ainda tenham erros pendentes.</li>
+                                        <li class="mb-1"><b>Banco esgotado / pouco banco:</b> lista os tópicos com menos de 5 questões inéditas disponíveis, mostrando inéditas disponíveis / total disponível.</li>
+                                        <li>A disponibilidade considera os três pools (inéditas, erradas elegíveis após 2 dias e acertadas antigas após 30 dias), por isso o status pode mudar com o tempo — questões erradas ou acertadas voltam a ficar elegíveis conforme os dias passam.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-graph-up text-info me-2"></i> Evolução, desempenho e tempo</h6>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Evolução semanal:</b> volume de questões (barras) e aproveitamento (linha) por semana.</li>
+                                        <li class="mb-1"><b>Desempenho por tópico/subtópico:</b> alterne a granularidade e veja acerto nas respondidas, acerto no total e relevância, com gráficos e listas detalhadas.</li>
+                                        <li><b>Tempo de resposta:</b> mostra o tempo médio por questão e o indicador <b>Questões com tempo medido</b> (X de Y respondidas). A medição considera apenas o tempo com a questão visível.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="fw-bold mt-5 mb-3"><i class="bi bi-folder2-open text-success me-2"></i> 4. Gerenciar editais</h5>
+                        <div class="p-4 rounded-4 bg-light bg-opacity-10 border mb-4">
+                            <p class="small text-secondary mb-2">Na listagem <b>Edital em Questão</b>, cada card mostra status, número do ciclo, progresso do ciclo, nota projetada e alertas de eliminação. As ações disponíveis são:</p>
+                            <div class="row g-3 small">
+                                <div class="col-md-6">
+                                    <ul class="text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Continuar:</b> abre a sessão de estudo adaptativa.</li>
+                                        <li class="mb-1"><b>Estatísticas:</b> abre o dashboard completo do edital.</li>
+                                        <li class="mb-1"><b>Editar:</b> reabre o wizard com os dados atuais, preservando o histórico e o ciclo.</li>
+                                        <li><b>Duplicar:</b> cria um novo edital com a mesma estrutura e preferências e o título <b>Cópia de &lt;título original&gt;</b> (limitado a 160 caracteres), com histórico próprio.</li>
+                                    </ul>
+                                </div>
+                                <div class="col-md-6">
+                                    <ul class="text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>Pausar / Retomar:</b> pausa impede o estudo até ser retomado.</li>
+                                        <li class="mb-1"><b>Arquivar / Desarquivar:</b> tira o edital da rotina ativa sem excluí-lo.</li>
+                                        <li class="mb-1"><b>Excluir:</b> remove o edital e a configuração do ciclo (com confirmação); as respostas já registradas permanecem no histórico geral, desvinculadas do edital.</li>
+                                        <li>Se o banco ainda não tiver as migrations do Edital v2, a listagem mostra um aviso de <b>modo de compatibilidade</b> sem fabricar métricas.</li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
@@ -323,61 +466,161 @@
             <div class="row g-4">
                 <div class="col-md-12">
                     <div class="p-5 rounded-4 border shadow-sm" style="background-color: var(--card-bg); border-color: var(--border-color) !important;">
-                        <h4 class="fw-bold mb-4 text-primary"><i class="bi bi-book me-2"></i> Como Funciona o Seu Ciclo de Estudos</h4>
-                        
-                        <div class="row g-4">
-                            <!-- Coluna 1: Seleção de Matérias -->
+                        <h4 class="fw-bold mb-2 text-primary"><i class="bi bi-cpu me-2"></i> Como Funciona o Motor Adaptativo (Edital v2)</h4>
+                        <p class="text-secondary small mb-4">
+                            O motor não sorteia questões aleatoriamente: ele combina a <b>importância</b> de cada tópico no edital com o seu <b>domínio</b>,
+                            a <b>cobertura</b> do edital, o <b>tempo sem estudar</b> e os <b>erros pendentes</b>. Tudo é calculado apenas com o histórico do próprio edital.
+                        </p>
+
+                        <div class="row g-4 mb-4">
+                            <!-- Coluna 1: Importância -->
                             <div class="col-lg-4">
                                 <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
                                     <div class="feature-icon bg-primary bg-opacity-20 text-primary mb-3" style="width: 40px; height: 40px;">
-                                        <i class="bi bi-diagram-3-fill"></i>
+                                        <i class="bi bi-bar-chart-fill"></i>
                                     </div>
-                                    <h6 class="fw-bold">1. Seleção de Matérias</h6>
-                                    <p class="small text-secondary">O sistema utiliza um algoritmo de roleta viciada para escolher a próxima disciplina:</p>
-                                    <ul class="small text-secondary ps-3">
-                                        <li class="mb-2"><b>Foco no Pior:</b> Matérias onde você tem menor taxa de acerto têm maior probabilidade de aparecer.</li>
-                                        <li><b>Variedade:</b> Matérias boas ainda aparecem ocasionalmente para manter o conhecimento fresco.</li>
+                                    <h6 class="fw-bold">1. Importância e Prioridade</h6>
+                                    <p class="small text-secondary mb-2">A <b>importância da matéria</b> é normalizada para somar 100% e usa:</p>
+                                    <ul class="small text-secondary ps-3 mb-2">
+                                        <li class="mb-1"><b>Quantidade × pontos por questão × peso do bloco</b>, com preenchimento parcial pela média quando algum valor não é informado.</li>
+                                        <li class="mb-1"><b>Peso manual</b> da matéria, quando preenchido, substitui o cálculo.</li>
+                                        <li>A <b>importância do tópico</b> combina a importância da matéria com a <b>incidência</b> do tópico (com suavização de Laplace). Quando a matéria tem pelo menos 20 questões no recorte alvo (banca/órgão/cargo), usa a contagem desse recorte; abaixo disso, usa a incidência global do tópico. O <b>peso manual do tópico</b>, quando preenchido, substitui a incidência (normalizado dentro da matéria).</li>
                                     </ul>
+                                    <p class="small text-secondary mb-0"><b>Prioridade = importância × (0,10 + necessidade)</b>. O piso de 0,10 garante que nenhum tópico fique zerado.</p>
                                 </div>
                             </div>
 
-                            <!-- Coluna 2: Prioridade de Tópicos -->
+                            <!-- Coluna 2: Domínio e Necessidade -->
                             <div class="col-lg-4">
                                 <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
                                     <div class="feature-icon bg-success bg-opacity-20 text-success mb-3" style="width: 40px; height: 40px;">
-                                        <i class="bi bi-sort-numeric-down"></i>
+                                        <i class="bi bi-brain"></i>
                                     </div>
-                                    <h6 class="fw-bold">2. Ordem dos Assuntos</h6>
-                                    <p class="small text-secondary">Dentro da matéria escolhida, o próximo tópico é definido por:</p>
-                                    <ul class="small text-secondary ps-3">
-                                        <li class="mb-2"><b>Desempenho:</b> Assuntos difíceis sobem na fila.</li>
-                                        <li class="mb-2"><b>Recência:</b> Evita repetir o mesmo assunto seguidamente.</li>
-                                        <li><b>Novidade:</b> Tópicos nunca estudados ganham prioridade para cobrir o edital.</li>
+                                    <h6 class="fw-bold">2. Domínio e Necessidade</h6>
+                                    <p class="small text-secondary mb-2">
+                                        O <b>domínio</b> é uma taxa de acerto suavizada com prior (+2 acertos em +4 tentativas) para evitar extremos com poucas respostas.
+                                        Cada resposta tem peso temporal com <b>meia-vida de 30 dias</b>: o que foi estudado há mais tempo perde força gradualmente.
+                                    </p>
+                                    <p class="small text-secondary mb-2">A <b>necessidade</b> mistura quatro sinais:</p>
+                                    <ul class="small text-secondary ps-3 mb-0">
+                                        <li class="mb-1"><b>50%</b> falta de domínio.</li>
+                                        <li class="mb-1"><b>20%</b> cobertura (tópicos com menos de 5 respostas).</li>
+                                        <li class="mb-1"><b>20%</b> recência (satura em 14 dias sem estudar).</li>
+                                        <li><b>10%</b> erros pendentes (satura em 5 erros).</li>
                                     </ul>
                                 </div>
                             </div>
 
-                            <!-- Coluna 3: Metas Dinâmicas -->
+                            <!-- Coluna 3: Ciclo e Cotas -->
                             <div class="col-lg-4">
                                 <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
                                     <div class="feature-icon bg-warning bg-opacity-20 text-warning mb-3" style="width: 40px; height: 40px;">
-                                        <i class="bi bi-lightning-fill"></i>
+                                        <i class="bi bi-arrow-repeat"></i>
                                     </div>
-                                    <h6 class="fw-bold">3. Metas Inteligentes</h6>
-                                    <p class="small text-secondary">A quantidade de questões não é fixa, ela se adapta a você:</p>
-                                    <ul class="small text-secondary ps-3">
-                                        <li class="mb-2"><b>Mais Prática:</b> Tópicos ruins exigem mais questões (até 30) para fixação.</li>
-                                        <li><b>Manutenção:</b> Tópicos dominados pedem poucas questões (mínimo 5) apenas para revisão.</li>
+                                    <h6 class="fw-bold">3. Ciclo e Cotas</h6>
+                                    <ul class="small text-secondary ps-3 mb-2">
+                                        <li class="mb-1">O ciclo tem <b>10 × número de tópicos</b> questões, limitado entre <b>60 e 600</b>.</li>
+                                        <li class="mb-1">As cotas de cada matéria são proporcionais a <b>importância × (0,5 + necessidade média)</b>, com mínimo de <b>3 questões</b> por matéria (o que pode ampliar o total do ciclo).</li>
+                                        <li class="mb-1">Ao cumprir todas as cotas, o ciclo <b>avança automaticamente</b> e incrementa o número do ciclo. O avanço tem trava contra duplicidade.</li>
+                                        <li>Você também pode iniciar um novo ciclo manualmente em <b>Reiniciar ciclo</b> no dashboard.</li>
+                                    </ul>
+                                    <p class="small text-secondary mb-0">Pausar ou arquivar o edital interrompe o estudo até a reativação.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-4 mb-4">
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-shuffle text-primary me-2"></i> 4. Sessão mista, modo foco e categorias</h6>
+                                    <p class="small text-secondary mb-2">
+                                        Na <b>sessão mista</b>, cada próxima questão é escolhida entre três categorias, com pesos padrão <b>60% prioridade / 20% revisão / 20% cobertura</b>:
+                                    </p>
+                                    <ul class="small text-secondary ps-3 mb-2">
+                                        <li class="mb-1"><b>Prioridade:</b> tópicos de matérias com cota restante no ciclo; o peso é a prioridade calculada.</li>
+                                        <li class="mb-1"><b>Revisão:</b> tópicos com erros pendentes ou que estão há 14 dias ou mais sem estudo.</li>
+                                        <li class="mb-1"><b>Cobertura:</b> tópicos com menos de 5 respostas; o peso é a importância do tópico.</li>
+                                    </ul>
+                                    <p class="small text-secondary mb-0">
+                                        O motor evita mais de <b>3 questões seguidas do mesmo tópico</b> e força a categoria <b>cobertura</b> para tópicos com menos de 5 respostas e mais de <b>21 dias</b> sem estudo.
+                                        No <b>Modo foco</b> (matéria ou tópico), a escolha fica restrita ao recorte selecionado;
+                                        "Nova sessão" limpa o estado da sessão (últimos tópicos, exclusões e esgotados).
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-4 h-100 bg-light bg-opacity-10 border">
+                                    <h6 class="fw-bold"><i class="bi bi-calendar-event text-success me-2"></i> 5. Planejamento pela data da prova</h6>
+                                    <p class="small text-secondary mb-2">A data da prova altera a mistura das categorias:</p>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm align-middle small mb-3">
+                                            <thead>
+                                                <tr>
+                                                    <th>Momento</th>
+                                                    <th>Fase</th>
+                                                    <th class="text-end">Prioridade / Revisão / Cobertura</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Sem data marcada</td>
+                                                    <td><span class="badge text-bg-secondary">padrão</span></td>
+                                                    <td class="text-end">60% / 20% / 20%</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Mais de 45 dias antes</td>
+                                                    <td><span class="badge text-bg-info">cobertura</span></td>
+                                                    <td class="text-end">40% / 20% / 40%</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Entre 45 e 15 dias antes</td>
+                                                    <td><span class="badge text-bg-warning">reforço</span></td>
+                                                    <td class="text-end">60% / 25% / 15%</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>14 dias ou menos antes</td>
+                                                    <td><span class="badge text-bg-danger">revisão final</span></td>
+                                                    <td class="text-end">35% / 50% / 15%</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p class="small text-secondary mb-0">
+                                        A fase aparece como badge no dashboard do edital. Se a data estiver vazia ou inválida, o motor usa a mistura padrão.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-4 bg-light bg-opacity-10 border mb-4">
+                            <h6 class="fw-bold"><i class="bi bi-stack text-primary me-2"></i> 6. Ordem do pool de questões</h6>
+                            <div class="row g-3 small text-secondary">
+                                <div class="col-md-7">
+                                    <p class="mb-2">Dentro do tópico escolhido, o motor procura questões nesta ordem de prioridade:</p>
+                                    <ol class="ps-3 mb-0">
+                                        <li class="mb-1"><b>Inéditas:</b> questões que você ainda não respondeu naquele edital.</li>
+                                        <li class="mb-1"><b>Erradas com pelo menos 2 dias:</b> questões erradas anteriormente e já elegíveis para revisão.</li>
+                                        <li><b>Acertadas antigas com pelo menos 30 dias:</b> questões acertadas há bastante tempo, para manutenção.</li>
+                                    </ol>
+                                </div>
+                                <div class="col-md-5">
+                                    <p class="mb-2">Seleção dentro de cada pool:</p>
+                                    <ul class="ps-3 mb-0">
+                                        <li class="mb-1">Prioriza os subtópicos com menos respostas no edital; empates são sorteados.</li>
+                                        <li class="mb-1">Questões alinhadas à <b>banca, órgão ou cargo-alvo</b> têm peso 2 no sorteio quando há alvo definido.</li>
+                                        <li>Se um tópico não tiver questões em nenhum dos três pools, ele fica marcado como <b>esgotado na sessão</b> (os demais tópicos continuam).</li>
                                     </ul>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="mt-5 p-4 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-20">
+                        <div class="p-4 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-20">
                             <h6 class="fw-bold"><i class="bi bi-lightbulb-fill text-warning me-2"></i> Dica de Especialista: Como estudar?</h6>
                             <p class="text-secondary small mb-0">
-                                O ciclo adaptativo elimina a necessidade de você planejar o que estudar. O sistema garante que você passe por todo o edital dando mais atenção onde você tem mais dificuldade.
-                                Se você sentir que já domina um assunto ou quer focar em outro no momento, use o botão <b>"Pular Tópico"</b> no ambiente de estudo para avançar o ciclo manualmente.
+                                O ciclo adaptativo cuida da ordem do estudo, mas você tem controles simples para ajustar a rotina:
+                                use <b>Modo foco</b> para treinar uma matéria ou um tópico específico, <b>Nova sessão</b> para recomeçar um bloco com outro tamanho,
+                                <b>Editar</b> para atualizar pesos, data da prova, filtros ou meta diária e <b>Reiniciar ciclo</b> no dashboard quando quiser zerar a contagem do ciclo atual.
+                                Não é necessário "pular" tópicos manualmente: o ciclo avança sozinho ao completar as cotas.
                             </p>
                         </div>
                     </div>
@@ -400,15 +643,19 @@
                             <h6 class="fw-bold mb-3"><i class="bi bi-key-fill text-primary me-2"></i> Como a IA funciona no Gabaritei</h6>
                             <div class="row g-4">
                                 <div class="col-lg-4">
-                                    <p class="small text-secondary mb-0"><b>Chave própria do aluno:</b> a geração de conteúdo novo usa a chave de API do próprio aluno — <b>OpenAI</b>, <b>Google Gemini</b> ou <b>Anthropic</b> — configurada em <b>Conta → Inteligência Artificial</b>.</p>
+                                    <p class="small text-secondary mb-0"><b>Chave própria do aluno:</b> a geração de conteúdo novo usa a chave de API do próprio aluno — <b>OpenAI</b>, <b>Google Gemini</b> ou <b>Anthropic</b> — configurada em <b>Configurações da Conta → Inteligência Artificial</b>.</p>
                                 </div>
                                 <div class="col-lg-4">
                                     <p class="small text-secondary mb-0"><b>Privacidade total:</b> a chave é armazenada apenas no computador do aluno, criptografada pelo DPAPI do Windows. A plataforma nunca a recebe, transmite ou sincroniza.</p>
                                 </div>
                                 <div class="col-lg-4">
-                                    <p class="small text-secondary mb-0"><b>Custo coletivo:</b> todo conteúdo gerado fica salvo no banco e é liberado para todos os alunos — inclusive para quem ainda não configurou chave. Apenas a primeira geração de cada questão consome créditos do provedor.</p>
+                                    <p class="small text-secondary mb-0"><b>Aproveitamento e custo:</b> conteúdo já existente é reaproveitado sem chave e sem créditos — explicações e materiais já em cache ou no seu caderno pessoal são exibidos direto. Cada geração inédita (uma explicação, um resumo ou um flashcard por questão/tipo) usa a chave do aluno solicitante e consome créditos do provedor; depois o resultado é salvo no cache global e, no caso de resumos e flashcards, também no seu caderno pessoal.</p>
                                 </div>
                             </div>
+                            <p class="small text-secondary mb-0 mt-3">
+                                <i class="bi bi-bullseye me-1"></i>
+                                <b>Edital em Questão:</b> a mesma chave pode ser usada, opcionalmente, em <b>Importar texto do edital com IA</b> no wizard para sugerir o mapeamento de matérias e tópicos. Nada é gravado nessa etapa: a seleção sugerida volta para a tela para você revisar antes de salvar.
+                            </p>
                         </div>
 
                         <div class="row g-4 mb-5">
@@ -467,7 +714,7 @@
                                 <div class="p-4 rounded-4 border h-100" style="background-color: rgba(59, 130, 246, 0.05); border-color: rgba(59, 130, 246, 0.1) !important;">
                                     <h6 class="fw-bold mb-3"><i class="bi bi-braces text-primary me-2"></i> Precisão Técnica e Fórmulas</h6>
                                     <p class="small text-secondary">
-                                        A inteligência artificial é treinada especificamente para concursos brasileiros. Ela reconhece e renderiza fórmulas complexas de Raciocínio Lógico e Matemática usando <b>LaTeX</b>, garantindo cálculos com a fidelidade visual de um livro físico.
+                                        A inteligência artificial é treinada especificamente para concursos brasileiros. Ela reconhece e renderiza fórmulas complexas de Raciocínio Lógico e Matemática usando <b>LaTeX / KaTeX</b>, garantindo cálculos com a fidelidade visual de um livro físico.
                                     </p>
                                     <div class="mt-3 p-3 bg-dark bg-opacity-25 rounded border border-white border-opacity-10 text-center">
                                         <div class="latex-render">
@@ -480,7 +727,7 @@
                                 <div class="p-4 rounded-4 border h-100" style="background-color: rgba(255, 193, 7, 0.1); border-color: rgba(255, 193, 7, 0.2) !important;">
                                     <h6 class="fw-bold mb-2 text-warning"><i class="bi bi-exclamation-triangle-fill me-2"></i> Anti-Alucinação</h6>
                                     <p class="small text-secondary mb-0">
-                                        A plataforma implementa filtros que impedem a IA de "inventar" leis. Se um assunto estiver desatualizado no banco de dados, a IA emitirá um alerta de segurança legislativa.
+                                        Antes de gerar uma explicação, a plataforma tenta recuperar trechos de legislação curados do banco e os injeta no contexto da IA para reduzir alucinações. Quando um dispositivo citado está desatualizado, a resposta exibe um alerta de segurança legislativa.
                                     </p>
                                 </div>
                             </div>
@@ -503,7 +750,9 @@
                 </h2>
                 <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#accordionFAQ">
                     <div class="accordion-body text-secondary pt-0 pb-4">
-                        Com certeza. Cada clique e resposta é armazenado em seu perfil. Você pode acessar o menu <b>Histórico</b> a qualquer momento para refazer questões que errou ou revisar seus comentários salvos.
+                        Sim. Cada resposta é armazenada no seu perfil e alimenta as estatísticas do <b>Painel</b>, o <b>Raio-X Completo</b> e os dashboards.
+                        No <b>Edital em Questão</b>, cada edital calcula suas métricas apenas com as respostas registradas nele — respostas antigas do banco geral ou de cadernos não são contabilizadas no edital nem há backfill.
+                        Os comentários e discussões de cada questão ficam disponíveis na própria questão.
                     </div>
                 </div>
             </div>
@@ -515,7 +764,7 @@
                 </h2>
                 <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#accordionFAQ">
                     <div class="accordion-body text-secondary pt-0 pb-4">
-                        Explicações, resumos e flashcards <b>já gerados</b> ficam salvos no banco e são liberados para todos os alunos, sem custo — inclusive para quem ainda não configurou nenhuma chave. Apenas a <b>geração de conteúdo inédito</b> consome a chave de API do próprio aluno (OpenAI, Google Gemini ou Anthropic), cobrada diretamente pelo provedor escolhido. A chave é configurada em <b>Conta → Inteligência Artificial</b> e fica armazenada apenas no computador do aluno, criptografada pelo DPAPI do Windows.
+                        Explicações, resumos e flashcards <b>já existentes</b> — no cache global ou no seu caderno pessoal — são reaproveitados sem custo e sem exigir chave, inclusive para quem ainda não configurou nenhuma. Apenas a <b>geração de conteúdo inédito</b> (uma explicação, um resumo ou um flashcard para cada questão/tipo) usa a chave de API do próprio aluno (OpenAI, Google Gemini ou Anthropic), cobrada diretamente pelo provedor escolhido, e depois o resultado é salvo para reaproveitamento no cache global e, para resumos e flashcards, também no caderno pessoal. A chave é configurada em <b>Configurações da Conta → Inteligência Artificial</b> e fica armazenada apenas no computador do aluno, criptografada pelo DPAPI do Windows. A mesma chave pode ser usada na importação de texto do edital no wizard de forma opcional.
                     </div>
                 </div>
             </div>
@@ -527,7 +776,7 @@
                 </h2>
                 <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#accordionFAQ">
                     <div class="accordion-body text-secondary pt-0 pb-4">
-                        A ofensiva (streak) mede sua constância. Se você não resolver nenhuma questão em um dia, o contador volta a zero. Manter a ofensiva alta aumenta sua pontuação no ranking da comunidade!
+                        A ofensiva (streak) mede sua constância no app e aparece no topo da tela. Ela conta os dias consecutivos em que você resolveu pelo menos uma questão; se você passar um dia inteiro sem resolver nenhuma, o contador reinicia.
                     </div>
                 </div>
             </div>
@@ -539,7 +788,21 @@
                 </h2>
                 <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#accordionFAQ">
                     <div class="accordion-body text-secondary pt-0 pb-4">
-                        Sim. No final da geração de qualquer simulado, você verá a opção de "Exportar para PDF". O documento virá formatado com espaço para rascunho e o gabarito no final.
+                        O PDF do simulado fica disponível pelo ícone de PDF no card do simulado e pelo botão <b>Ver PDF da Prova</b> na tela de resultado.
+                        Ele abre uma prévia navegável da prova com o botão <b>Imprimir / Salvar PDF</b>: no navegador, a caixa de impressão permite salvar em PDF; no aplicativo desktop, a exportação em PDF é usada diretamente. O documento traz o <b>Gabarito Oficial ao final</b> e suporta fórmulas matemáticas renderizadas com KaTeX.
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-4" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
+                        Qual a diferença entre "Nova sessão", "Modo foco" e "Reiniciar ciclo"?
+                    </button>
+                </h2>
+                <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#accordionFAQ">
+                    <div class="accordion-body text-secondary pt-0 pb-4">
+                        <b>Modo foco</b> restringe as questões da sessão a uma matéria ou tópico específico (ou deixa a <b>Sessão mista</b> como padrão). <b>Nova sessão</b> começa um novo lote de questões com o tamanho escolhido, sem apagar o histórico.
+                        Já <b>Reiniciar ciclo</b>, disponível no dashboard, começa um novo ciclo do edital a partir do zero (com novas cotas), preservando todas as respostas e o aprendizado acumulado.
                     </div>
                 </div>
             </div>
@@ -571,29 +834,35 @@
 
 </div>
 
+{% endblock %}
+
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     document.addEventListener("DOMContentLoaded", function() {
+        // Re-renderizar KaTeX quando a aba de IA for mostrada
+        // (garante que fórmulas em áreas ocultas carreguem).
+        const iaContent = document.getElementById('content-ia');
+        const renderIa = function () {
+            if (iaContent && window.GabariteiMath) {
+                window.GabariteiMath.renderizarMatematica(iaContent);
+            }
+        };
+        const iaTab = document.getElementById('tab-ia');
+        if (iaTab) {
+            iaTab.addEventListener('shown.bs.tab', renderIa);
+        }
+
         // Lógica para abrir a aba correta se houver um hash na URL
         const hash = window.location.hash;
         if (hash) {
             const targetTab = document.querySelector(`button[data-bs-target="${hash}"]`);
             if (targetTab) {
                 bootstrap.Tab.getOrCreateInstance(targetTab).show();
-            }
-        }
-
-        // Re-renderizar KaTeX quando a aba de IA for mostrada (garante que fórmulas em áreas ocultas carreguem)
-        const iaTab = document.getElementById('pills-ia-tab');
-        if (iaTab) {
-            iaTab.addEventListener('shown.bs.tab', function () {
-                const iaContent = document.getElementById('content-ia');
-                if (iaContent && window.GabariteiMath) {
-                    window.GabariteiMath.renderizarMatematica(iaContent);
+                if (hash === '#content-ia') {
+                    renderIa();
                 }
-            });
+            }
         }
     });
 </script>
-{% endblock %}
 {% endblock %}

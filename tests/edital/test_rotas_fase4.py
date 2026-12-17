@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import MagicMock, patch
 
-os.environ.setdefault("FLASK_SECRET_KEY", "teste-edital-v2")
+os.environ.setdefault("FLASK_SECRET_KEY", "9f4c2a7e61b83d0f5c9a2e74d18f6b3c0a95e7d2416fb8c3a70d5e29164f8b6a2c")
 from app import app
 from services import edital_service
 from repositories.edital_repo import MigracaoEditalPendente

@@ -130,7 +130,7 @@ stateDiagram-v2
 
 ### 4. APIs JSON de Persistência
 *   `POST /api/flashcards/categoria/nova`: Insere uma categoria associada à string UUID do usuário logado.
-*   `POST /api/flashcards/criar`: Adiciona cartões definindo a data da primeira revisão para o momento presente, fazendo com que fiquem imediatamente disponíveis para estudo.
+*   `POST /api/flashcards/criar`: exige `id_categoria`, `frente` e `verso` em formato textual. Antes do INSERT, consulta a categoria com `id_categoria` **e** `id_usuario=current_user.id`; categoria inexistente ou alheia retorna `404` e nenhum card é inserido. O conteúdo rico é sanitizado com `nh3` antes da gravação, e a renderização no navegador passa por DOMPurify.
 *   `POST /api/flashcards/revisar`: Ponto focal da engine SRS. Executa o algoritmo matemático SM-2 customizado. A consulta usa `safe_execute()` + `maybe_single()`, valida ownership do card (`eq("id_usuario", current_user.id)`) e atualiza o banco de dados. Card inexistente ou de outro aluno retorna `404`; payload inválido ou qualidade fora da escala `0–3` retorna `400`.
 *   `POST /api/flashcards/excluir/<id_card>`: Exclusão lógica individual sob prevenção rigorosa a IDOR.
 *   `POST /api/flashcards/categoria/excluir/<id_categoria>`: Exclui a categoria física do banco de dados.
@@ -145,7 +145,7 @@ stateDiagram-v2
 | `500` | Falha interna ao consultar ou atualizar o banco | `{"success": false, "error": "Erro interno ao revisar flashcard."}` |
 
 > [!NOTE]
-> A criação de cards (`/api/flashcards/criar`) ainda não valida se `id_categoria` pertence ao aluno autenticado. Como todas as consultas de estudo e gerenciamento filtram por `id_usuario`, o card criado não vaza para o deck de outro aluno; a pendência é de integridade referencial e está registrada na seção de limitações.
+> A migration `flashcards_categoria_mesmo_dono` complementa a validação da rota com `UNIQUE(id_categoria,id_usuario)`, FK composta e policies de INSERT/UPDATE que exigem categoria e card do mesmo dono. Cards sem categoria continuam permitidos pelo schema (`id_categoria NULL`). O teste transacional `test_flashcards_categoria_mesmo_dono.sql` cobre FK, RLS, INSERT e UPDATE cross-tenant com rollback.
 
 ---
 
@@ -209,10 +209,10 @@ Na revisão, a consulta usa `safe_execute()` + `maybe_single()`: quando não há
 
 ## Limitações Conhecidas
 
-*   **Ownership na criação**: `POST /api/flashcards/criar` ainda não confirma se `id_categoria` pertence ao aluno. As consultas de leitura e estudo sempre filtram por `id_usuario`, então não há vazamento entre decks, mas pode haver card órfão ou vinculado a uma categoria de outro aluno.
+*   **Ownership na criação**: resolvido na rota e no banco pela migration `flashcards_categoria_mesmo_dono`; categoria alheia ou inexistente recebe `404` e o banco rejeita associações divergentes também fora da rota.
 *   **Ordenação da sessão**: os cards vencidos são retornados na ordem do banco; não há `ORDER BY proxima_revisao`. A sessão funciona, mas não prioriza explicitamente os cards mais atrasados.
 *   **Teto de facilidade**: o E-Factor é limitado a `2.5`. A nota **Fácil** aumenta o intervalo, mas não eleva a facilidade acima do valor inicial.
-*   **Conteúdo dos cards**: a renderização usa `innerHTML` depois de converter `**texto**` em `<b>`. O recurso depende da CSP e pressupõe que o conteúdo criado pelo aluno ou gerado pela IA seja confiável.
+*   **Conteúdo dos cards**: `innerHTML` só recebe HTML previamente sanitizado por DOMPurify; a escrita também passa por `nh3`. `<b>`, `<mark>` e fórmulas legítimas são preservados, enquanto handlers, scripts e URLs perigosas são removidos.
 
 ---
 
@@ -225,10 +225,10 @@ A cobertura específica está em `tests/test_flashcards.py` e inclui:
 *   estado vazio sem a frase “Aguardando...”;
 *   algoritmo SM-2 customizado para as qualidades `0`, `1`, `2` e `3`;
 *   revisão de card inexistente (`404`) e qualidade inválida (`400`);
-*   criação e exclusão de cards e categorias.
+*   criação e exclusão de cards e categorias, rejeição de categoria cross-tenant e sanitização do HTML antes da gravação.
 
 ```powershell
 venv\Scripts\python.exe -m unittest tests.test_flashcards -v
 ```
 
-No estado atual, a suíte específica passa com **19 testes**. O comando canônico do projeto é `python -m unittest discover -s tests` (o `pytest` falha na coleta porque importa `testar_chave` de `provedores_ia.py` como se fosse um teste).
+No estado atual, a suíte específica passa com **21 testes**. O comando canônico do projeto é `python -m unittest discover -s tests` (o `pytest` falha na coleta porque importa `testar_chave` de `provedores_ia.py` como se fosse um teste).

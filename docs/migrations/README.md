@@ -20,6 +20,14 @@ com `list_migrations` (MCP) ou no dashboard.
 Depois de aplicar uma migration que mexa em RLS/grants, rode os advisors de
 segurança (`get_advisors` tipo `security`) e o teste correspondente.
 
+## Flashcards com categoria do mesmo dono — aplicado em 17/12/2026 (versão `20261217003136`)
+
+- Migration: `flashcards_categoria_mesmo_dono.sql`.
+- Garantias: pré-checagem sem apagar dados, `UNIQUE(id_categoria,id_usuario)`, FK composta com `ON DELETE CASCADE`, índice de suporte e policies de INSERT/UPDATE com validação da categoria.
+- Compatibilidade: `id_categoria NULL` permanece permitido. A pré-checagem encontrou 8 cards, nenhum sem categoria e nenhum com dono divergente.
+- Validação: migration executada duas vezes com rollback antes da aplicação; depois, `test_flashcards_categoria_mesmo_dono.sql` aprovou estrutura, FK, RLS, INSERT e UPDATE cross-tenant com rollback e sem persistir fixtures.
+- Advisors posteriores: nenhum achado novo de schema/performance; permanece apenas o aviso externo `auth_leaked_password_protection`, que exige configuração no Supabase Auth.
+
 ## Edital em Questões v2 — aplicado em produção em 14/12/2026
 
 Arquivos, na ordem obrigatória:

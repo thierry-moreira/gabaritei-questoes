@@ -31,6 +31,7 @@ from utils import (
 # BYOK (Bring Your Own Key): a IA roda com a PRÓPRIA chave do aluno, guardada
 # apenas localmente (banco_local.py). Os prompts e parâmetros calibrados das
 # respostas continuam definidos aqui nas rotas, sem qualquer alteração.
+from sanitizacao import sanitizar_html_rico
 from provedores_ia import chamar_ia, ia_configurada, MSG_NAO_CONFIGURADA, TEMPERATURE_GPT
 # RAG leve de legislação (fail-open): trechos curados para grounding da IA
 # contra alucinação de dispositivos legais — ver legislacao.py e
@@ -52,7 +53,9 @@ MAX_ID_HISTORICO = 2_147_483_647
 MAX_ID_QUESTAO = 9_007_199_254_740_991
 
 REGRAS_LATEX_KATEX = (
-    "- Trigonometria: use somente comandos nativos do KaTeX: \\sin, \\cos, \\tan, \\sec, \\csc e \\cot. NUNCA use \\sen, \\tg, \\cotg ou \\cosec.\n"
+    "- Trigonometria: preserve a nomenclatura brasileira. Use \\operatorname{sen} para seno, \\operatorname{tan} para tangente, \\cos para cosseno, \\operatorname{cotg} para cotangente, \\operatorname{cosec} para cossecante e \\sec para secante.\n"
+    "- NUNCA use \\sin, \\tg, \\cot ou \\csc. Ao gerar fórmulas, use \\operatorname{sen} em vez de \\sen e \\operatorname{tan} em vez de \\tan.\n"
+    "- Se \\operatorname não for suportado, escreva sen, tan, cos, cotg, cosec ou sec literalmente como texto, sem LaTeX; nunca substitua por nomenclatura inglesa.\n"
     "- Escreva TODOS os expoentes com ^{...} e TODOS os subscritos com _{...}. Não use caracteres Unicode sobrescritos ou subscritos (ex.: ² ou ₃).\n"
 )
 
@@ -866,7 +869,7 @@ def ia_explica():
         )
 
         explicacao_final = re.sub(r'(?m)^[ \t]*[>|][ \t]*', r' ', explicacao_gerada)
-        explicacao_final = re.sub(r' +', r' ', explicacao_final)
+        explicacao_final = sanitizar_html_rico(re.sub(r' +', r' ', explicacao_final))
 
         # Evidência do RAG junto do cache global (auditoria: quais trechos
         # fundamentaram esta explicação). A gravação passa pela Edge Function
@@ -1069,13 +1072,16 @@ def ia_gerar_estudo():
             )
             
             if tipo == 'resumo':
-                conteudo_ia = {"conteudo": conteudo_gerado}
+                conteudo_ia = {"conteudo": sanitizar_html_rico(conteudo_gerado)}
             else:
                 f_match = re.search(r"FRENTE:\s*(.*?)(?=\s*VERSO:|$)", conteudo_gerado, re.S | re.I)
                 v_match = re.search(r"VERSO:\s*(.*)", conteudo_gerado, re.S | re.I)
                 frente_final = f_match.group(1).strip() if f_match else "Revisão: " + nome_mat
                 verso_final = v_match.group(1).strip() if v_match else conteudo_gerado
-                conteudo_ia = {"frente": frente_final, "verso": verso_final}
+                conteudo_ia = {
+                    "frente": sanitizar_html_rico(frente_final),
+                    "verso": sanitizar_html_rico(verso_final),
+                }
 
             try:
                 escrever_global(

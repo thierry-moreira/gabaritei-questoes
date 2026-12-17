@@ -58,7 +58,7 @@
                         </div>
                         <div class="pasta-progress mb-3">
                             <div class="progress" style="height: 6px;" role="progressbar" aria-valuenow="{{ total }}" aria-valuemin="0" aria-valuemax="25">
-                                <div class="progress-bar bg-warning" style="width: {{ (total / 25 * 100) | round(0) }}%;"></div>
+                                <div class="progress-bar bg-warning" data-bar-width="{{ (total / 25 * 100) | round(0) }}"></div>
                             </div>
                             <small class="text-muted">{{ total }}/25 cadernos</small>
                         </div>
@@ -67,7 +67,7 @@
                                class="btn-caderno-open text-decoration-none flex-grow-1">
                                 Abrir Pasta
                             </a>
-                            <button onclick="excluirPasta(this)" class="premium-btn-icon premium-btn-danger border-0" title="Excluir pasta e todos os cadernos">
+                            <button data-acao="excluirPasta" data-pass-element="true" class="premium-btn-icon premium-btn-danger border-0" title="Excluir pasta e todos os cadernos">
                                 <i class="bi bi-trash3"></i>
                             </button>
                         </div>
@@ -103,8 +103,8 @@
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><a class="dropdown-item" href="{{ url_for('caderno.estatisticas_caderno', id_caderno=c.id_caderno) }}"><i class="bi bi-bar-chart-line me-2"></i>Estatísticas</a></li>
-                                <li><a class="dropdown-item" href="#" onclick="moverCaderno('{{ c.id_caderno }}', '{{ c.nome_caderno }}')"><i class="bi bi-folder-plus me-2"></i>Mover para pasta</a></li>
-                                <li><a class="dropdown-item text-danger" href="#" onclick="excluirCaderno(this)"><i class="bi bi-trash3 me-2"></i>Excluir</a></li>
+                                <li><a class="dropdown-item" href="#" data-acao="moverCaderno" data-args='{{ [c.id_caderno, c.nome_caderno]|tojson }}'><i class="bi bi-folder-plus me-2"></i>Mover para pasta</a></li>
+                                <li><a class="dropdown-item text-danger" href="#" data-acao="excluirCaderno" data-pass-element="true"><i class="bi bi-trash3 me-2"></i>Excluir</a></li>
                             </ul>
                         </div>
                     </div>
@@ -157,7 +157,7 @@
         <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
         <button type="button" class="btn btn-warning px-4 py-2 border-0"
                 style="border-radius: 12px; font-weight: 700;"
-                onclick="salvarNovaPasta(this)">
+                data-acao="salvarNovaPasta" data-pass-element="true">
             Criar Pasta
         </button>
       </div>
@@ -274,7 +274,7 @@
           <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
           <button type="button" id="btn-gerar-caderno" class="btn btn-primary px-4 py-2 border-0"
                   style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);"
-                  onclick="gerarCadernoPorFiltros(this)" disabled>
+                  data-acao="gerarCadernoPorFiltros" data-pass-element="true" disabled>
               <i class="bi bi-magic me-1"></i> Gerar caderno
           </button>
         </div>
@@ -314,7 +314,7 @@
         <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
         <button type="button" class="btn btn-primary px-4 py-2 border-0"
                 style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);"
-                onclick="confirmarMoverCaderno(this)">
+                data-acao="confirmarMoverCaderno" data-pass-element="true">
             Mover
         </button>
       </div>
@@ -324,6 +324,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/progresso.js') }}"></script>
 <script src="{{ url_for('static', filename='js/meus_cadernos.js') }}"></script>
 <script src="{{ url_for('static', filename='js/criador_caderno.js') }}"></script>
 {% endblock %}

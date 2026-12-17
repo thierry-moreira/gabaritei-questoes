@@ -16,8 +16,6 @@ try:
         getattr(sys.stderr, 'reconfigure')(errors='backslashreplace')
 except:
     pass
-import gzip
-from io import BytesIO
 from flask import Flask, render_template, flash, session, request
 from dotenv import load_dotenv
 from flask_login import current_user
@@ -25,6 +23,7 @@ import logging
 import mimetypes
 from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_compress import Compress
+from markupsafe import Markup
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,6 +37,8 @@ mimetypes.add_type('application/javascript', '.js')
 
 from banco_dados_aluno import supabase
 from banco_local import diretorio_local
+from configuracao_seguranca import normalizar_secret_key
+from sanitizacao import sanitizar_html_rico
 from modelos import User
 from extensoes import login_manager, limiter, csrf
 from utils import calcular_ofensiva_usuario
@@ -57,15 +58,30 @@ from rotas.resumos import resumos_bp
 load_dotenv()
 
 app = Flask(__name__)
+
+@app.template_filter('rich_html')
+def rich_html_filter(valor):
+    """Sanitiza HTML rico antes de marcá-lo como seguro no Jinja."""
+    return Markup(sanitizar_html_rico(valor))
+
 # Desativa o Rate Limiter em testes unitarios para evitar erros 429 involuntarios
 if any('unittest' in arg for arg in sys.argv) or app.config.get('TESTING') or app.testing:
     app.config['RATELIMIT_ENABLED'] = False
 
+app.config.update(
+    COMPRESS_MIMETYPES=['text/html', 'text/css', 'application/javascript', 'application/json'],
+    COMPRESS_STREAMS=False,
+)
 Compress(app)
 
-_secret_key = os.getenv("FLASK_SECRET_KEY")
-if not _secret_key:
-    logger.error("❌ ERRO CRÍTICO DE SEGURANÇA: FLASK_SECRET_KEY não configurada no arquivo .env!")
+try:
+    _secret_key = normalizar_secret_key(os.getenv("FLASK_SECRET_KEY"))
+except ValueError as exc:
+    logger.error(
+        "❌ ERRO CRÍTICO DE SEGURANÇA: %s "
+        "Gere uma nova chave com: python -c \"import secrets; print(secrets.token_hex(32))\"",
+        exc,
+    )
     sys.exit(1)
 
 app.config['SECRET_KEY'] = _secret_key
@@ -137,36 +153,6 @@ def registrar_depreciacao_resposta(response):
     return response
 
 
-@app.after_request
-def compress(response):
-    accept_encoding = request.headers.get('Accept-Encoding', '')
-    if 'gzip' not in accept_encoding.lower():
-        return response
-        
-    if response.status_code < 200 or response.status_code >= 300:
-        return response
-    if 'Content-Encoding' in response.headers:
-        return response
-
-    content_type = response.headers.get('Content-Type', '')
-    # Não comprimir SSE (Server-Sent Events) — quebraria o streaming
-    if 'text/event-stream' in content_type:
-        return response
-    if not any(t in content_type for t in ['text/html', 'text/css', 'application/javascript', 'application/json']):
-        return response
-
-    response.direct_passthrough = False
-    gzip_buffer = BytesIO()
-    gzip_file = gzip.GzipFile(mode='wb', fileobj=gzip_buffer)
-    gzip_file.write(response.get_data())
-    gzip_file.close()
-    
-    response.set_data(gzip_buffer.getvalue())
-    response.headers['Content-Encoding'] = 'gzip'
-    response.headers['Content-Length'] = len(response.get_data())
-    
-    return response
-
 app.register_blueprint(auth_bp)
 app.register_blueprint(aluno_bp)
 app.register_blueprint(api_bp)
@@ -196,7 +182,6 @@ csp = {
     'default-src': ['\'self\''],
     'script-src': [
         '\'self\'',
-        '\'unsafe-inline\'',
         'https://cdn.jsdelivr.net',
     ],
     'style-src': [
@@ -221,10 +206,8 @@ csp = {
     'frame-src': [
         '\'self\'',
     ],
-    # Endurecimento (F-11): plugins/embeds desabilitados, base URL travada e
-    # formulários só para o próprio app. O script-src mantém 'unsafe-inline'
-    # porque as páginas usam scripts/handlers inline; a defesa contra o XSS
-    # armazenado de comentários é a renderização com textContent no JS.
+    # Scripts inline recebem um nonce único por requisição; handlers HTML
+    # inline foram substituídos pela delegação estática em eventos.js.
     'object-src': ['\'none\''],
     'base-uri': ['\'self\''],
     'frame-ancestors': ['\'self\''],
@@ -233,7 +216,8 @@ csp = {
 
 talisman = Talisman(
     app, 
-    content_security_policy=csp, 
+    content_security_policy=csp,
+    content_security_policy_nonce_in=['script-src'],
     force_https=False,
     strict_transport_security=False,  # HTTP local: sem header HSTS (resquício web-era)
     session_cookie_secure=False,  # Impede a lib de forçar a flag Secure (HTTP local)

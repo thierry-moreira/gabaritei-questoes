@@ -31,7 +31,7 @@
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
                                     <button class="btn btn-link text-danger p-0" title="Excluir caderno inteiro"
-                                            onclick="event.preventDefault(); event.stopPropagation(); excluirCaderno('{{ m.id }}', '{{ m.total }}')">
+                                            data-acao="excluirCaderno" data-args='{{ [m.id, m.total]|tojson }}' data-prevent-default="true" data-stop-propagation="true">
                                         <i class="bi bi-trash fs-5"></i>
                                     </button>
                                     <span class="badge badge-theme rounded-pill px-3">
@@ -57,7 +57,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     function excluirCaderno(id, total) {
         confirmarAcao({
             title: 'Excluir Caderno Inteiro?',

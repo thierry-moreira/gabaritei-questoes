@@ -70,7 +70,7 @@
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><a class="dropdown-item" href="{{ url_for('flashcards.gerenciar_categoria', id_categoria=cat.id_categoria) }}">Gerenciar Cards</a></li>
                                     <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item text-danger" href="javascript:void(0)" onclick="excluirCategoria('{{ cat.id_categoria }}')">Excluir Categoria</a></li>
+                                    <li><a class="dropdown-item text-danger" href="#" data-acao="excluirCategoria" data-args='{{ [cat.id_categoria]|tojson }}'>Excluir Categoria</a></li>
                                 </ul>
                             </div>
                         </div>
@@ -115,7 +115,7 @@
             </div>
             <div class="modal-footer border-0 pt-0">
                 <button type="button" class="btn btn-light rounded-3 px-4" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary rounded-3 px-4" onclick="criarCategoria()">Criar Categoria</button>
+                <button type="button" class="btn btn-primary rounded-3 px-4" data-acao="criarCategoria">Criar Categoria</button>
             </div>
         </div>
     </div>
@@ -124,7 +124,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 function criarCategoria() {
     const nome = document.getElementById('nome-categoria').value;
     if(!nome) return alert("Digite um nome!");

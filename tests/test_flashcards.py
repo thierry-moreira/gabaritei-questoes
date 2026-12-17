@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 # Configura o ambiente de testes
 os.environ['FLASK_ENV'] = 'development'
-os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-flashcards')
+os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', '9f4c2a7e61b83d0f5c9a2e74d18f6b3c0a95e7d2416fb8c3a70d5e29164f8b6a2c')
 
 from app import app
 
@@ -225,6 +225,9 @@ class TestFlashcardsBlueprint(unittest.TestCase):
         mock_res = MagicMock()
         mock_res.data = [{"id_flashcard": 100, "frente": "Q", "verso": "A"}]
         mock_supabase.table.return_value.insert.return_value.execute.return_value = mock_res
+        mock_res_categoria = MagicMock()
+        mock_res_categoria.data = {"id_categoria": 1, "id_usuario": "12345"}
+        mock_supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.maybe_single.return_value.execute.return_value = mock_res_categoria
 
         response = self.client.post('/api/flashcards/criar', json={
             "id_categoria": 1,
@@ -235,6 +238,56 @@ class TestFlashcardsBlueprint(unittest.TestCase):
         dados = response.get_json()
         self.assertTrue(dados["success"])
         self.assertEqual(dados["card"]["id_flashcard"], 100)
+
+    @patch('rotas.flashcards.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_criar_card_rejeita_categoria_de_outro_usuario(self, mock_get_user, mock_supabase):
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mock_res_categoria = MagicMock()
+        mock_res_categoria.data = None
+        mock_supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.maybe_single.return_value.execute.return_value = mock_res_categoria
+
+        response = self.client.post('/api/flashcards/criar', json={
+            "id_categoria": "categoria-de-outro-aluno",
+            "frente": "Pergunta",
+            "verso": "Resposta"
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(response.get_json()["success"])
+        mock_supabase.table.return_value.insert.assert_not_called()
+
+    @patch('rotas.flashcards.supabase')
+    @patch('flask_login.utils._get_user')
+    def test_criar_card_sanitiza_html_antes_de_gravar(self, mock_get_user, mock_supabase):
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.role = 'aluno'
+        mock_user.id = 12345
+        mock_get_user.return_value = mock_user
+
+        mock_res_categoria = MagicMock()
+        mock_res_categoria.data = {"id_categoria": 1, "id_usuario": "12345"}
+        mock_supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.maybe_single.return_value.execute.return_value = mock_res_categoria
+        mock_res = MagicMock()
+        mock_res.data = [{"id_flashcard": 100}]
+        mock_supabase.table.return_value.insert.return_value.execute.return_value = mock_res
+
+        response = self.client.post('/api/flashcards/criar', json={
+            "id_categoria": 1,
+            "frente": '<b>Pergunta</b><img src=x onerror=alert(1)>',
+            "verso": '<mark>Resposta</mark><script>alert(1)</script>'
+        })
+
+        self.assertEqual(response.status_code, 200)
+        payload = mock_supabase.table.return_value.insert.call_args.args[0]
+        self.assertEqual(payload['frente'], '<b>Pergunta</b><img src="x">')
+        self.assertEqual(payload['verso'], '<mark>Resposta</mark>')
 
     @patch('flask_login.utils._get_user')
     def test_criar_card_api_campos_obrigatorios(self, mock_get_user):

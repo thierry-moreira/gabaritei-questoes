@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 os.environ['FLASK_ENV'] = 'development'
-os.environ.setdefault('FLASK_SECRET_KEY', 'teste-chave-secreta-provisoria')
+os.environ.setdefault('FLASK_SECRET_KEY', '9f4c2a7e61b83d0f5c9a2e74d18f6b3c0a95e7d2416fb8c3a70d5e29164f8b6a2c')
 
 from app import app
 from rotas import auth as rotas_auth

@@ -14,7 +14,7 @@
                 <div id="progress-text" class="small fw-bold text-muted" aria-live="polite"></div>
                 <button id="btn-feedback-flashcard" type="button" class="btn btn-link btn-sm text-muted p-0 d-none"
                         title="Reportar problema neste flashcard" aria-label="Reportar problema neste flashcard da IA"
-                        onclick="reportarFeedbackCardAtual()">
+                        data-acao="reportarFeedbackCardAtual">
                     <i class="bi bi-flag-fill"></i>
                 </button>
             </div>
@@ -31,7 +31,7 @@
             </div>
             {% else %}
             
-            <div class="flashcard-container" id="current-card-container" onclick="toggleFlip()">
+            <div class="flashcard-container" id="current-card-container" data-acao="toggleFlip">
                 <div class="flashcard-inner">
                     <!-- Frente -->
                     <div class="card-front">
@@ -51,19 +51,19 @@
             <!-- Controles SRS (Ocultos até virar o card) -->
             <div id="srs-controls" class="d-none animate__animated animate__fadeInUp">
                 <div class="study-controls">
-                    <button class="btn btn-sr btn-danger shadow-sm" onclick="revisar(0)">
+                    <button class="btn btn-sr btn-danger shadow-sm" data-acao="revisar" data-args="[0]">
                         <div class="small fw-normal">ESQUECI</div>
                         ERREI
                     </button>
-                    <button class="btn btn-sr btn-warning shadow-sm" onclick="revisar(1)">
+                    <button class="btn btn-sr btn-warning shadow-sm" data-acao="revisar" data-args="[1]">
                         <div class="small fw-normal">DIFÍCIL</div>
                         MÉDIO
                     </button>
-                    <button class="btn btn-sr btn-primary shadow-sm" onclick="revisar(2)">
+                    <button class="btn btn-sr btn-primary shadow-sm" data-acao="revisar" data-args="[2]">
                         <div class="small fw-normal">RECORDEI</div>
                         BOM
                     </button>
-                    <button class="btn btn-sr btn-success shadow-sm" onclick="revisar(3)">
+                    <button class="btn btn-sr btn-success shadow-sm" data-acao="revisar" data-args="[3]">
                         <div class="small fw-normal">NATURAL</div>
                         FÁCIL
                     </button>
@@ -81,16 +81,10 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     const deckFlashcards = JSON.parse(document.getElementById('flashcards-data').getAttribute('data-cards'));
     let currentIndex = 0;
     let revisando = false;
-
-    function formatarMarkdown(texto) {
-        if (!texto) return "";
-        // Substitui **texto** por <b>texto</b>
-        return texto.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-    }
 
     function initEstudo() {
         const progress = document.getElementById('progress-text');
@@ -113,8 +107,8 @@
         srs.classList.add('d-none');
 
         // Update content
-        document.getElementById('card-frente-text').innerHTML = formatarMarkdown(card.frente);
-        document.getElementById('card-verso-text').innerHTML = formatarMarkdown(card.verso);
+        document.getElementById('card-frente-text').innerHTML = window.GabariteiSanitizacao.markdownParaHtml(card.frente);
+        document.getElementById('card-verso-text').innerHTML = window.GabariteiSanitizacao.markdownParaHtml(card.verso);
         if (window.GabariteiMath) window.GabariteiMath.renderizarMatematica(container);
         document.getElementById('progress-text').innerText = `Card ${index + 1} de ${deckFlashcards.length}`;
 

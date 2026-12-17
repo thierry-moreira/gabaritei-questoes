@@ -16,7 +16,7 @@
                     <i class="bi bi-mortarboard-fill"></i> Comentário do Professor
                 </span>
             </div>
-            <p class="comment-text italic text-muted mb-0">{{ q.comentario_gabarito | safe }}</p>
+            <p class="comment-text italic text-muted mb-0">{{ q.comentario_gabarito | rich_html }}</p>
         </div>
         {% endif %}
 
@@ -55,7 +55,7 @@
         data-bs-target="#txt-{{ id_questao }}" aria-expanded="{{ 'true' if start_expanded else 'false' }}"
         style="cursor: pointer;"
         role="button" tabindex="0"
-        onclick="const btn = document.getElementById('txt-btn-{{ id_questao }}'); const icon = document.getElementById('txt-icon-{{ id_questao }}'); if (btn.innerHTML.includes('Expandir')) { btn.innerHTML = 'Minimizar <i class=\'bi bi-chevron-up ms-1\'></i>'; } else { btn.innerHTML = 'Expandir <i class=\'bi bi-chevron-down ms-1\'></i>'; }">
+        data-acao="alternarTextoBase" data-target="txt-btn-{{ id_questao }}">
 
         <h6 class="fw-bold text-primary-emphasis mb-0 small">
             <i class="bi bi-file-text-fill me-2"></i> TEXTO DE APOIO
@@ -81,7 +81,7 @@
                 </h5>
                 {% endif %}
 
-                {{ texto_base | safe }}
+                {{ texto_base | rich_html }}
             </div>
         </div>
     </div>
@@ -97,7 +97,7 @@
             id="alt-{{ alt.id_alternativa if alt.id_alternativa else (id_questao ~ '-' ~ alt.letra) }}" required>
         <div class="alternative-letter">{{ alt.letra }}</div>
         <div class="alternative-text flex-grow-1">
-            {{ alt.texto_alternativa | safe }}
+            {{ alt.texto_alternativa | rich_html }}
         </div>
         <button type="button" class="btn btn-sm btn-link text-secondary ms-2 flex-shrink-0 btn-tesoura"
             title="Eliminar alternativa" style="z-index: 10;">

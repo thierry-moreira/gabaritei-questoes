@@ -112,6 +112,7 @@ STATUS_COLORS = {
     "Baixo": SEVERITY_COLORS["Baixa"],
     "Exposição": SEVERITY_COLORS["Alta"],
     "Falha de integridade": SEVERITY_COLORS["Alta"],
+    "Pública": SEVERITY_COLORS["Baixa"],
 }
 
 TODAY = datetime.now()
@@ -573,9 +574,9 @@ def draw_cover(c: canvas.Canvas, doc) -> None:
     c.drawString(
         2 * cm,
         2.05 * cm,
-        "Documento gerado por análise estática de código. Nenhuma consulta foi executada contra a produção.",
+        "Documento gerado por código, histórico Git e metadados do Supabase; sem dados pessoais.",
     )
-    c.drawRightString(A4[0] - 2 * cm, 2.05 * cm, "v1.0")
+    c.drawRightString(A4[0] - 2 * cm, 2.05 * cm, "v2.0")
     c.restoreState()
 
 
@@ -711,7 +712,7 @@ def build_cover() -> list:
         )
     )
     story.append(Spacer(1, 0.35 * cm))
-    story.append(Chip("1 ACHADO CRÍTICO", SEVERITY_COLORS["Crítica"], width=4.2 * cm, height=0.66 * cm))
+    story.append(Chip(f"{len(FINDINGS)} ACHADOS • {count_by_severity()['Crítica']} CRÍTICOS", EMERALD, width=4.2 * cm, height=0.66 * cm))
     story.append(Spacer(1, 0.55 * cm))
     story.append(HRFlowable(width="100%", thickness=1.6, color=EMERALD, spaceBefore=0, spaceAfter=12))
 
@@ -722,7 +723,8 @@ def build_cover() -> list:
         ],
         [
             p("<font size='7' color='#94A3B8'>STACK</font><br/><font size='9' color='white'>Python/Flask, Supabase/PostgREST, Jinja2, Tailwind/Bootstrap, Electron</font>", "cover_meta"),
-            p("<font size='7' color='#94A3B8'>RESULTADO</font><br/><font size='9' color='white'>15 achados • 9 issues para o GitHub</font>", "cover_meta"),
+            p("<font size='7' color='#94A3B8'>RESULTADO</font><br/><font size='9' color='white'>"
+              f"{len(FINDINGS)} achados • {len(ISSUES)} issues para o GitHub</font>", "cover_meta"),
         ],
     ]
     meta_table = Table(meta, colWidths=[8.25 * cm, 8.25 * cm], rowHeights=[2.15 * cm, 2.15 * cm])
@@ -758,12 +760,12 @@ def build_summary() -> list:
     story: list = [p("1. Resumo executivo", "h1")]
     story.append(
         p(
-            f"A auditoria estática identificou <b>{severity_summary()}</b> O risco central não é "
-            "um endpoint isolado: é a combinação de uma policy de SELECT documentada como livre "
-            "com uma anon key pública, que transforma a leitura de dados de aluno em um dump "
-            "cross-tenant sem autenticação. Sobre essa base, foram confirmados IDORs em cadernos "
-            "e simulados privados, um XSS armazenado em comentários e uma rota legada que confia "
-            "no placar enviado pelo cliente.",
+            f"A auditoria identificou <b>{severity_summary()}</b> Não foram confirmadas falhas "
+            "críticas ou altas no estado atual. O risco principal é a validação insuficiente do "
+            "segredo Flask em configurações derivadas do exemplo. Os demais achados tratam de "
+            "credencial em log, uma referência cross-tenant de flashcard e sanitização de HTML "
+            "dinâmico. A revisão anterior estava desatualizada: RLS owner-only, guards de cadernos "
+            "e simulados e a correção do XSS de comentários foram confirmados no código e no banco.",
             "lead",
         )
     )
@@ -796,15 +798,15 @@ def build_summary() -> list:
 
     story.append(p("Leitura rápida", "h3"))
     bullets = [
-        "<b>O SELECT é a porteira aberta.</b> A documentação afirma que 13 tabelas de dados do "
-        "aluno têm SELECT livre para anon; a anon key está no cliente. Sem login, é possível ler "
-        "e-mails, histórico, comentários, cadernos, flashcards e simulados de todos.",
-        "<b>Os IDORs sobrevivem ao RLS.</b> Mesmo que o SELECT seja fechado, cadernos e simulados "
-        "privados continuam acessíveis por ID porque as rotas não comparam o dono.",
-        "<b>O XSS é armazenado e cross-user.</b> Texto e nome de usuário entram crus no innerHTML; "
-        "o CSP com unsafe-inline permite o handler. O payload atinge qualquer leitor da questão.",
-        "<b>O restante do backend tem boa disciplina.</b> CSRF global, aluno_required no servidor, "
-        "filtros de dono na maior parte do CRUD e correção server-side na rota principal de resposta.",
+        "<b>Nenhuma falha crítica/alta confirmada.</b> A RLS owner-only está habilitada no banco "
+        "real e as antigas rotas vulneráveis de cadernos, simulados, comentários e resposta foram corrigidas.",
+        "<b>Configuração precisa falhar fechado.</b> O placeholder público de FLASK_SECRET_KEY é "
+        "aceito no startup; a exploração exige que o operador mantenha esse valor ou outro segredo fraco.",
+        "<b>Duas correções pontuais de higiene e integridade.</b> O decorator pode registrar o "
+        "refresh token em logs, e criar_card não valida o dono da categoria — esta última sem "
+        "exposição do card na listagem da vítima.",
+        "<b>XSS foi avaliado sem exageros.</b> Comentários usam textContent; os sinks restantes "
+        "de IA/Markdown não têm vetor cross-user confirmado e são classificados como hardening baixo.",
     ]
     for b in bullets:
         story.append(p(f"• {b}", "body_left"))
@@ -815,12 +817,12 @@ def build_summary() -> list:
             [
                 p(
                     "<b>Condições de explorabilidade</b><br/>"
-                    "A falha crítica é documental: as migrations de RLS não estão no repositório. "
-                    "Não foi executada consulta contra a produção; a exploração depende de a "
-                    "configuração descrita em docs/banco_dados.md estar vigente. Os IDORs exigem "
-                    "um aluno autenticado e IDs numéricos. O XSS exige que a vítima abra/expanda "
-                    "os comentários da questão. A rota /api/responder não é chamada pelo frontend "
-                    "atual, mas permanece acessível.",
+                    "F-01 exige FLASK_SECRET_KEY com o placeholder ou valor fraco. F-02 exige "
+                    "requisição bloqueada com sessão, token válido e acesso aos logs. F-03 exige "
+                    "um aluno autenticado com o UUID da categoria; a vítima não vê o card. F-04 "
+                    "depende de influência sobre conteúdo de IA/cache ou de futuro compartilhamento; "
+                    "não foi confirmado XSS cross-user ativo. O banco foi consultado apenas em "
+                    "metadados de esquema/policies, sem dados de alunos nem exploits.",
                     "callout",
                 )
             ]
@@ -848,9 +850,9 @@ def build_charts(donut: Path, bars: Path) -> list:
     story: list = [p("2. Visão quantitativa", "h1")]
     story.append(
         p(
-            "Os gráficos abaixo usam a paleta definida para o relatório. A distribuição por "
-            "severidade mostra o peso da falha crítica de RLS; a distribuição por categoria "
-            "mostra que o IDOR é o grupo mais numeroso, seguido por isolamento e chaves.",
+            "Os gráficos apresentam os quatro achados por severidade e categoria. Não há itens "
+            "críticos ou altos: há um achado médio de configuração e três baixos, distribuídos "
+            "entre IDOR, gestão de segredos e XSS/hardening.",
             "body",
         )
     )
@@ -860,11 +862,10 @@ def build_charts(donut: Path, bars: Path) -> list:
     story.append(p("Figura 2 — Achados por categoria, empilhados por severidade.", "caption"))
     story.append(
         p(
-            "<b>Como ler:</b> a categoria 3 (IDOR) concentra 7 dos 15 achados, mas a categoria 1 "
-            "contém o único achado crítico e o de maior impacto sistêmico. A categoria 4 é "
-            "majoritariamente informativa: a anon key é pública por design e o APP_TOKEN é "
-            "extraível, mas nenhum dos dois, sozinho, permite escrever como outro aluno. A "
-            "categoria 5 tem um XSS alto e um conjunto de sinks latentes.",
+            "<b>Como ler:</b> as categorias 1 e 2 não produziram achados: o isolamento foi "
+            "confirmado no banco e não há operação administrativa neste app. A categoria 3 contém "
+            "uma referência cross-tenant de impacto limitado; a 4 reúne configuração e logs; a 5 "
+            "registra hardening de sanitização, sem afirmar XSS cross-user ativo.",
             "body",
         )
     )
@@ -877,17 +878,17 @@ def build_methodology() -> list:
     story.append(
         p(
             "A stack foi detectada antes da auditoria e cada categoria foi adaptada ao equivalente "
-            "dela. Foram lidos todos os módulos de rota, os módulos de banco/utilitários, os "
-            "templates e o JavaScript, a documentação de segurança e de rotas, o .env, o histórico "
-            "git, o site público e o bundle Electron. Não foram executados exploits contra a "
-            "produção nem consultas a dados reais de alunos.",
+            "dela. Foram lidos todos os handlers, módulos de banco/utilitários, templates/JavaScript, "
+            "migrations, documentação, .env(.example), histórico Git, site público e bundle Electron. "
+            "O Supabase real foi consultado manualmente somente em metadados de esquema, policies, "
+            "funções e advisors; nenhum dado pessoal foi inspecionado e nenhum exploit/escrita foi executado.",
             "body",
         )
     )
 
     stack_rows = [
         ("Linguagem / framework", "Python 3 + Flask; Flask-Login, Flask-WTF (CSRF), Flask-Limiter, Flask-Talisman."),
-        ("Banco / query builder", "Supabase PostgreSQL via PostgREST (SDK supabase/postgrest), ANON key + header x-app-token."),
+        ("Banco / query builder", "Supabase PostgreSQL via PostgREST (SDK supabase/postgrest), anon key pública + JWT do aluno; RLS owner-only."),
         ("Frontend", "Jinja2 + Tailwind/Bootstrap + JavaScript vanilla; marked.js, KaTeX, SweetAlert2."),
         ("Desktop", "Electron (contextIsolation, sandbox, nodeIntegration false) + backend PyInstaller."),
         ("Deploy", "Sem Docker/CI/Helm/Terraform no repositório; backend escuta 127.0.0.1:5000."),
@@ -920,11 +921,11 @@ def build_methodology() -> list:
         p("Como foi verificado", "table_head"),
     ]
     verification = {
-        "1": "Leitura das policies documentadas, de todas as queries e dos filtros por id_usuario; confronto com o modelo de dados.",
-        "2": "Inventário de gates de papel no frontend e no backend; confirmação de que não há UI/admin neste repo; revisão de lógica de negócio confiada ao cliente.",
-        "3": "Leitura de todos os handlers das 11 blueprints; tabela de cobertura com cada rota que recebe ID ou muta dados.",
-        "4": "Busca por chaves/tokens/senhas em código, configs, docs e bundle; git log/git grep; inspeção do app.asar; .env e .env.example.",
-        "5": "Varredura de innerHTML, |safe, marked.parse, srcdoc e eval; verificação de sanitizador nas dependências; análise do CSP.",
+        "1": "Leitura das queries/filtros e das migrations; consulta de pg_class/pg_policies/functions no banco real, sem dados pessoais.",
+        "2": "Inventário de gates no frontend/backend; confirmação de papel aluno fixo e ausência de UI/rotas administrativas.",
+        "3": "Leitura dos 84 handlers/88 decorators, services, repositories e RPCs; matriz completa no apêndice.",
+        "4": "Busca em código/config/docs/bundle e 82 commits; inspeção do app.asar, .env(.example), defaults e logs.",
+        "5": "Varredura de innerHTML, |safe, marked.parse, URLs e eval; rastreamento da origem/confiança e do CSP.",
     }
     rows = [header]
     for cat in CATEGORIES:
@@ -948,11 +949,11 @@ def build_methodology() -> list:
     story.append(Spacer(1, 0.25 * cm))
     story.append(
         p(
-            "<b>Categoria 2 — não se aplica à UI administrativa.</b> Este repositório não contém "
-            "tela, rota ou componente de administração; o papel é fixado em <i>aluno</i> no servidor "
-            "(rotas/auth.py:36-41 e app.py:316-321). Por isso a categoria não rende achados de "
-            "“permissão no navegador”. O único achado associado é de lógica de negócio confiada ao "
-            "cliente: <b>/api/responder</b> aceita <i>is_correct</i> do JSON (F-08).",
+            "<b>Categoria 2 — sem operações administrativas neste escopo.</b> Este repositório não "
+            "contém tela, rota ou componente de administração; o papel é fixado em <i>aluno</i> no "
+            "servidor (rotas/auth.py:35-42 e app.py:372-377). As ações de escrita do aluno foram "
+            "verificadas e usam aluno_required, exceto login/cadastro/recuperação e leituras públicas "
+            "intencionais. Não houve achado nesta categoria.",
             "small",
         )
     )
@@ -960,16 +961,17 @@ def build_methodology() -> list:
 
     story.append(p("3.2 Limitações e cobertura", "h2"))
     limitations = [
-        "As migrations de RLS não estão neste repositório. A verificação do SELECT aberto é documental "
-        "(docs/banco_dados.md:27,38) e não substitui uma consulta ao dashboard/SQL de produção.",
-        "Não foi executada nenhuma consulta contra a produção nem usado dado real de aluno; a auditoria "
-        "é estática e baseada no código/documentação do repositório.",
-        "O painel administrativo vive em repositório privado separado (gabaritei-admin) e ficou fora do "
-        "escopo. Este repo não contém rotas administrativas nem UI de admin.",
-        "Não há Docker, CI, Helm ou Terraform no repositório; a análise de deploy se limita ao Electron, "
-        "PyInstaller, .env e site público.",
-        "A ausência de sanitizador foi confirmada em requirements.txt/package.json; a exploração de "
-        "cada sink depende do grau de confiança do conteúdo que chega até ele.",
+        "O trabalho combinou revisão estática com metadados reais do Supabase. Não foram executados "
+        "testes de escrita/exploits nem consultas a linhas de alunos; portanto a cobertura de RLS "
+        "vem de pg_class, pg_policies, definições de funções/views e Security Advisor.",
+        "O painel administrativo vive em repositório privado separado (gabaritei-admin) e ficou fora "
+        "do escopo. Este repo não contém rotas administrativas nem UI de admin.",
+        "Não há Docker, CI, Helm ou Terraform no repositório; a análise de deploy cobre Electron, "
+        "PyInstaller, .env(.example), app.asar e site público.",
+        "Não foi confirmado um campo Flask para escrita arbitrária de texto no cache global de IA. "
+        "F-04 limita-se ao risco de sanitização e às condições documentadas, sem afirmar exploit ativo.",
+        "A anon key é pública por design e não foi classificada como segredo vazado. Fixtures de "
+        "testes e placeholders foram excluídos dos achados de exposição.",
     ]
     for item in limitations:
         story.append(p(f"• {item}", "body_left"))
@@ -1027,10 +1029,10 @@ def build_strengths() -> list:
     story.append(Spacer(1, 0.25 * cm))
     story.append(
         p(
-            "Observação: a escrita do aluno exige <i>x-app-token</i> e identidade do dono segundo a "
-            "documentação (evidência documental, não SQL executado). O CSRF é global e não há "
-            "<i>csrf.exempt</i> no projeto; a única ressalva é que o token CSRF também fica legível "
-            "por um XSS same-origin, o que reforça a prioridade de F-11.",
+            "Observação: as escritas do aluno usam JWT + identidade do dono; o antigo x-app-token "
+            "não participa mais da autorização. CSRF é global e não há csrf.exempt no projeto. "
+            "O Security Advisor atual aponta apenas a proteção de senhas vazadas desativada e "
+            "tabelas intencionalmente deny-all; esses avisos foram revisados no contexto.",
             "small",
         )
     )
@@ -1088,9 +1090,9 @@ def build_findings_table() -> list:
     story: list = [p("6. Tabela de achados", "h1")]
     story.append(
         p(
-            f"Os {len(FINDINGS)} achados confirmados estão ordenados por severidade e depois por "
-            "categoria. A coluna <i>Local</i> aponta o arquivo e as linhas exatas; o detalhamento "
-            "na seção 7 traz trecho, motivo de exploração e correção sugerida. Não há achado "
+            f"Os {len(FINDINGS)} achados confirmados estão agrupados por categoria e ordenados por "
+            "severidade dentro de cada grupo. A coluna <i>Arquivo:linha</i> aponta as evidências "
+            "exatas; o detalhamento na seção 7 traz trecho, exploração e correção. Não há achado "
             "especulativo nesta tabela.",
             "body",
         )
@@ -1100,12 +1102,12 @@ def build_findings_table() -> list:
             p("ID", "table_head"),
             p("Severidade", "table_head"),
             p("Cat.", "table_head"),
-            p("Título", "table_head"),
-            p("Local", "table_head"),
+            p("Descrição", "table_head"),
+            p("Arquivo:linha", "table_head"),
         ]
     ]
     sev_rank = {s: i for i, s in enumerate(SEVERITY_ORDER)}
-    ordered = sorted(FINDINGS, key=lambda f: (sev_rank.get(f.severity, 9), f.category, f.fid))
+    ordered = sorted(FINDINGS, key=lambda f: (f.category, sev_rank.get(f.severity, 9), f.fid))
     for f in ordered:
         rows.append(
             [
@@ -1134,9 +1136,8 @@ def build_findings_table() -> list:
         p(
             "<b>Legenda de categorias:</b> 1 — isolamento de inquilino/dono; 2 — permissão "
             "definida no navegador; 3 — IDOR; 4 — chaves expostas; 5 — inputs sem tratamento (XSS). "
-            "<b>A categoria 2 não se aplica à UI administrativa</b> — não existe tela/rota de admin "
-            "neste repositório e o papel é fixado em <i>aluno</i> no servidor; o único achado é de "
-            "lógica de negócio confiada ao cliente.",
+            "As categorias 1 e 2 não produziram achados: o isolamento foi confirmado e não existe "
+            "operação administrativa neste repositório.",
             "small",
         )
     )
@@ -1275,9 +1276,9 @@ def build_recommendations() -> list:
     story.append(Spacer(1, 0.25 * cm))
     story.append(
         p(
-            "Sequência sugerida: (1) fechar o SELECT e os IDORs; (2) eliminar o XSS e a rota "
-            "legada; (3) reduzir exposição e sanear sinks; (4) institucionalizar testes e "
-            "verificação de segredos. As issues da seção 10 já estão no formato de execução.",
+            "Sequência sugerida: (1) endurecer startup e logs; (2) fechar a relação cross-tenant "
+            "de flashcards; (3) sanitizar Markdown/HTML e ampliar testes negativos; (4) automatizar "
+            "verificações de segredos, RLS e configuração do Auth. As issues finais detalham a execução.",
             "small",
         )
     )
@@ -1294,10 +1295,10 @@ def build_routes_appendix() -> list:
     story: list = [p("9. Apêndice — Matriz de cobertura de rotas", "h1")]
     story.append(
         p(
-            "Foram inventariadas 35 rotas que recebem identificador, mutam dados ou lidam com "
-            "credenciais. A coluna <i>Controle</i> registra o filtro efetivamente presente no "
-            "código, não a intenção documentada. <b>OK</b> significa que o dono é derivado da "
-            "sessão; <b>IDOR</b> significa que o objeto é buscado apenas pelo ID recebido.",
+            f"Foram inventariados todos os {len(ROUTES)} decorators de rota (84 handlers, incluindo "
+            "aliases). A coluna Controle resume a verificação manual de autenticação, posse e "
+            "visibilidade. PÚBLICA significa rota intencionalmente aberta sem objeto privado; OK "
+            "indica fluxo privado revisado; BAIXO marca a exceção F-03.",
             "body",
         )
     )
@@ -1337,10 +1338,9 @@ def build_routes_appendix() -> list:
     story.append(Spacer(1, 0.2 * cm))
     story.append(
         p(
-            "Status <b>Risco latente</b>: o RLS owner-only de <i>editais_progresso</i> mitiga hoje, "
-            "mas não há check de aplicação. <b>Exposição</b>: a rota é pública e devolve coluna "
-            "sensível. <b>Falha de integridade</b>: o cliente influencia o placar. "
-            "<b>Baixo</b>: referência cross-tenant sem impacto confirmado na listagem.",
+            "O status resume a revisão de cada handler e não uma inferência automática de segurança. "
+            "Rotas públicas de auth/taxonomia/conteúdo foram verificadas separadamente. F-03 é a "
+            "única exceção de posse atual; RLS e FKs foram conferidos no banco real.",
             "small",
         )
     )
@@ -1365,9 +1365,9 @@ def build_issues() -> list:
             [
                 [
                     p(
-                        "<b>Como usar:</b> crie uma issue por bloco, cole o Markdown integral e "
-                        "aplique as labels sugeridas. A ordem segue a prioridade: crítica, altas, "
-                        "médias, baixas e hardening. Nove issues cobrem os quinze achados.",
+                        f"<b>Como usar:</b> crie uma issue por bloco, cole o Markdown integral e "
+                        f"aplique as labels sugeridas. São {len(ISSUES)} issues cobrindo os "
+                        f"{len(FINDINGS)} achados, agrupando apenas recomendações do mesmo tema.",
                         "callout",
                     )
                 ]
@@ -1461,7 +1461,8 @@ def build_issues() -> list:
     story.append(
         p(
             f"Fim do relatório. {len(FINDINGS)} achados verificados e {len(ISSUES)} issues "
-            f"publicáveis. Documento gerado em {DATE_SHORT} por análise estática do repositório.",
+            f"publicáveis. Documento gerado em {DATE_SHORT} por revisão de código, histórico e "
+            "metadados do Supabase, sem consulta a dados pessoais.",
             "small",
         )
     )

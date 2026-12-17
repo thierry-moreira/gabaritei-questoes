@@ -11,3 +11,4 @@ openai
 typing-extensions
 requests
 Flask-Compress
+nh3

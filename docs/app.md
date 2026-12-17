@@ -11,16 +11,15 @@ O `app.py` é o núcleo operacional da plataforma. Ele é responsável por orque
 - **Sessão**: Utiliza cookies de sessão (`HttpOnly`, `SameSite=Lax`) **sem** a flag `Secure`, compatíveis com execução local via HTTP puro — a aplicação é local/desktop e não exige HTTPS nem certificado TLS.
   > [!NOTE]
   > O `force_https`, o `session_cookie_secure` e o `strict_transport_security` (header HSTS) do Talisman estão desativados no código (`False`) — nos dois apps (`app.py` e `app_admin.py`). Isso é essencial: com `session_cookie_secure=True` (default da biblioteca), o Talisman sobrescreve a configuração do Flask a cada requisição e marca o cookie como `Secure`, fazendo os navegadores descartarem a sessão em ambiente HTTP sem TLS; o `strict_transport_security=False` elimina o último resquício da era web, pois o header `Strict-Transport-Security` não faz sentido em execução local.
-- **Proteção de Cabeçalhos (Talisman)**: O **Talisman** implementa uma **Content Security Policy (CSP)** restritiva. Além de `'self'`, a política libera `cdn.jsdelivr.net` e Google Fonts; `img-src` inclui `*.supabase.co`. Todas as chamadas aos provedores de IA acontecem no backend (SDK/HTTP), não no navegador, por isso não aparecem em `connect-src`. Desde o F-11 a política também envia `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'` e `form-action 'self'`. O `script-src` **mantém** `'unsafe-inline'` porque as páginas usam scripts/handlers inline em várias telas; removê-lo exigiria nonces em todos eles e migração dos `onclick`/`onload` para listeners (endurecimento futuro — a defesa principal do XSS de comentários é a renderização com `textContent`).
+- **Proteção de Cabeçalhos (Talisman)**: O **Talisman** implementa uma **Content Security Policy (CSP)** restritiva. Além de `'self'`, a política libera `cdn.jsdelivr.net` e Google Fonts; `img-src` inclui `*.supabase.co`. Todas as chamadas aos provedores de IA acontecem no backend (SDK/HTTP), não no navegador, por isso não aparecem em `connect-src`. A política também envia `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'self'` e `form-action 'self'`. Desde a correção F-04, `script-src` **não contém `'unsafe-inline'`**: os blocos executáveis usam um nonce único por requisição e os eventos HTML foram migrados para `static/js/eventos.js`, com allowlist de ações. HTML rico é sanitizado por `nh3` no servidor e por DOMPurify no navegador.
 - **Rate Limiting (Limiter)**: Integrado globalmente para evitar abusos na API e ataques de força bruta. Ele interage com o IP real dos clientes através do `ProxyFix`.
 - **ProxyFix**: Configurado de forma flexível de acordo com a variável `TRUSTED_PROXIES` no `.env`. Em execução local/desktop, permite interpretar corretamente o IP e o protocolo (HTTP) do cliente; caso a aplicação venha a operar atrás de um proxy reverso, o mesmo mecanismo continua válido.
 
-### 2. Compactação Gzip Nativa
-O sistema implementa compactação Gzip automática em tempo real para otimização de banda de rede:
-- A compactação é gerenciada pelo `@app.after_request` em conjunto com `Compress(app)`.
-- Aplica-se exclusivamente a respostas com status HTTP de sucesso (entre `200` e `299`).
-- Filtra por tipos MIME de texto e dados estruturados: `text/html`, `text/css`, `application/javascript` e `application/json`.
-- Respostas já marcadas com `Content-Encoding` ou cujo navegador de destino não sinalize aceitação de gzip no cabeçalho `Accept-Encoding` são desconsideradas.
+### 2. Compactação HTTP com Flask-Compress
+A compactação é gerenciada exclusivamente pelo `Flask-Compress`, sem o antigo handler gzip duplicado:
+- Aplica-se exclusivamente a respostas com status HTTP de sucesso (entre `200` e `299`) e aos tipos `text/html`, `text/css`, `application/javascript` e `application/json`.
+- Respostas já marcadas com `Content-Encoding` ou sem suporte declarado pelo cliente são desconsideradas; `Vary: Accept-Encoding` é mantido pela biblioteca.
+- `COMPRESS_STREAMS=False` impede buffering/compressão de respostas streaming, incluindo SSE.
 
 ### 3. Ambiente Administrativo Separado (`app_admin.py`)
 O painel administrativo **não faz parte** desta aplicação. Desde o split de ambientes, todo o backoffice (login com senha + 2FA/TOTP, gestão de questões e taxonomia, feedbacks) vive em um **repositório privado separado** (`gabaritei-admin`, aplicação `app_admin.py`) — este repositório público contém apenas o app do aluno:

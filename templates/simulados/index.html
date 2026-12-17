@@ -52,7 +52,7 @@
                         {% if s.eh_meu %}
                         <form method="POST" action="/aluno/simulados/excluir/{{ s.id }}" class="form-excluir-simulado m-0">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="button" class="premium-btn-icon premium-btn-danger border-0" title="Excluir" onclick="verificarExclusaoSimulado(this, 'este simulado público')">
+                            <button type="button" class="premium-btn-icon premium-btn-danger border-0" title="Excluir" data-acao="verificarExclusaoSimulado" data-pass-element="true" data-args='["este simulado público"]'>
                                 <i class="bi bi-trash"></i>
                             </button>
                         </form>
@@ -94,7 +94,7 @@
 
                         <form method="POST" action="/aluno/simulados/excluir/{{ s.id }}" class="form-excluir-simulado m-0">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="button" class="premium-btn-icon premium-btn-danger border-0" title="Excluir" onclick="verificarExclusaoSimulado(this, 'este simulado')">
+                            <button type="button" class="premium-btn-icon premium-btn-danger border-0" title="Excluir" data-acao="verificarExclusaoSimulado" data-pass-element="true" data-args='["este simulado"]'>
                                 <i class="bi bi-trash"></i>
                             </button>
                         </form>
@@ -115,7 +115,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/aluno_simulados.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce() }}">
     function verificarExclusaoSimulado(btn, contexto) {
         confirmarAcao({
             title: 'Excluir Simulado?',

@@ -6,7 +6,7 @@
 // - Navegador: cai no window.print() clássico (preview do Chromium).
 //
 // Uso em qualquer botão:
-//   <button onclick="imprimirOuPDF(this)">Imprimir</button>
+//   <button data-acao="imprimirOuPDF" data-pass-element="true">Imprimir</button>
 // (o argumento é opcional — usado apenas para feedback visual)
 // ============================================================
 async function imprimirOuPDF(btn) {

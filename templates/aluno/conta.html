@@ -290,7 +290,7 @@
 <!-- Dados de provedores/modelos para o card de IA (BYOK) -->
 <script id="ia-dados-provedores" type="application/json">{{ provedores_ia | tojson }}</script>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     (function () {
         const form = document.getElementById('form-config-ia');
         if (!form) return;
@@ -335,7 +335,13 @@
         });
 
         function mostrar(msg, ok) {
-            feedback.innerHTML = msg;
+            feedback.replaceChildren();
+            if (ok) {
+                const icone = document.createElement('i');
+                icone.className = 'bi bi-check-circle-fill me-1';
+                feedback.appendChild(icone);
+            }
+            feedback.appendChild(document.createTextNode(msg));
             feedback.className = 'mt-3 small ' + (ok ? 'text-success' : 'text-danger');
         }
 
@@ -357,7 +363,7 @@
                 .then(r => r.json().then(d => ({ ok: r.ok, d })))
                 .then(({ d }) => {
                     if (d.success) {
-                        mostrar('<i class="bi bi-check-circle-fill me-1"></i> Chave validada e salva neste dispositivo! Recarregando...', true);
+                        mostrar('Chave validada e salva neste dispositivo! Recarregando...', true);
                         inpChave.value = '';
                         setTimeout(() => window.location.reload(), 900);
                     } else {

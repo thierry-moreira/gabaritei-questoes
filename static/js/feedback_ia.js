@@ -25,7 +25,7 @@ const ROTULOS_TIPO_FEEDBACK_IA = {
 function botaoFeedbackIA(idQuestao, tipo, classes) {
     const classe = classes || 'btn btn-link btn-sm text-muted p-0 ms-1';
     const rotulo = ROTULOS_TIPO_FEEDBACK_IA[tipo] || 'resposta';
-    return `<button type="button" class="${classe}" onclick="reportarRespostaIA(${idQuestao}, '${tipo}')"
+    return `<button type="button" class="${classe}" data-acao="reportarRespostaIA" data-args='${JSON.stringify([idQuestao, tipo])}'
         title="Reportar problema nesta ${rotulo}" aria-label="Reportar problema nesta ${rotulo} da IA">
         <i class="bi bi-flag-fill"></i></button>`;
 }

@@ -119,7 +119,7 @@
                         <div class="row g-2 bloco-materia align-items-center mb-3">
                             <div class="col-lg-4">
                                 <label class="premium-label">DISCIPLINA</label>
-                                <select name="materias[]" class="form-select premium-select select-materia" onchange="carregarTopicosSimulado(this)">
+                                <select name="materias[]" class="form-select premium-select select-materia" data-acao-change="carregarTopicosSimulado" data-pass-element="true">
                                     <option value="" selected>Qualquer matéria (Geral)</option>
                                     {% for m in materias %}
                                     <option value="{{ m.id_materia }}">{{ m.nome_materia }}</option>
@@ -137,7 +137,7 @@
                                         Todos os assuntos
                                     </button>
                                     <ul class="dropdown-menu w-100 p-2 dropdown-edital-menu menu-topicos shadow-lg border-0" 
-                                        style="max-height: 250px; overflow-y: auto;" onclick="event.stopPropagation()">
+                                        style="max-height: 250px; overflow-y: auto;" data-stop-propagation="true">
                                         <li><span class="text-muted small px-2">Selecione uma matéria para filtrar assuntos.</span></li>
                                     </ul>
                                 </div>
@@ -152,7 +152,7 @@
                             </div>
                             <div class="col-lg-1 text-end">
                                 <label class="premium-label">&nbsp;</label>
-                                <button type="button" class="btn btn-outline-danger btn-sm border-0 btn-remover" disabled onclick="removerMateria(this)" style="padding-top: 10px;">
+                                <button type="button" class="btn btn-outline-danger btn-sm border-0 btn-remover" disabled data-acao="removerMateria" data-pass-element="true" style="padding-top: 10px;">
                                     <i class="bi bi-trash-fill fs-5"></i>
                                 </button>
                             </div>
@@ -161,7 +161,7 @@
 
                     <button type="button" class="btn btn-outline-primary btn-sm w-100 py-3 mt-2 fw-bold" 
                             style="border-radius: 14px; border-style: dashed; background: var(--premium-accent-soft); color: var(--premium-accent);"
-                            onclick="adicionarMateria()">
+                            data-acao="adicionarMateria">
                         <i class="bi bi-plus-circle-fill me-2 fs-5"></i> ADICIONAR NOVA DISCIPLINA AO SIMULADO
                     </button>
 
@@ -169,7 +169,7 @@
                 <div class="modal-footer border-0 p-4 pt-2" style="background: var(--main-bg);">
                     <button type="button" class="btn btn-link text-muted text-decoration-none fw-bold me-auto" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-primary px-5 py-2 border-0 shadow" 
-                            id="btnGerar" onclick="mostrarCarregando()"
+                            id="btnGerar" data-acao="mostrarCarregando"
                             style="border-radius: 12px; font-weight: 700; background: var(--premium-accent);">
                         <i class="bi bi-lightning-charge-fill me-2"></i> GERAR PROVA AGORA
                     </button>

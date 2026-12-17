@@ -29,7 +29,7 @@
         <div class="text-center mt-5 p-4 bg-white rounded shadow-sm border">
             <h5 class="fw-bold text-dark mb-3">Terminou a prova?</h5>
             <p class="text-muted small mb-4">Revise suas marcações. Ao finalizar, o tempo será pausado e sua nota será calculada.</p>
-            <button type="button" id="btnFinalizar" class="btn btn-success btn-lg fw-bold px-5 shadow" onclick="finalizarSimulado()">
+            <button type="button" id="btnFinalizar" class="btn btn-success btn-lg fw-bold px-5 shadow" data-acao="finalizarSimulado">
                 <i class="bi bi-check2-circle me-2"></i> Entregar e Ver Minha Nota
             </button>
         </div>
@@ -42,7 +42,7 @@
 {# Lógica comum (Componentizada) #}
 <script src="{{ url_for('static', filename='js/questoes_common.js') }}"></script>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
     // 1. Cronômetro de Prova
     let segundos = 0;
     const tempoEl = document.getElementById('cronometro');

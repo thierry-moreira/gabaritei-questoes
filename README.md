@@ -53,10 +53,11 @@ Electron (janela do app)  ──spawna──▶  Flask (127.0.0.1:5000)  ──H
 <a id="modelo-de-seguranca"></a>
 ## 🔐 Modelo de segurança
 
-- **Conteúdo é aberto; escrita é do dono**: questões, matérias e taxonomia são legíveis por qualquer visitante. Os dados de estudo têm `SELECT` liberado pelo desenho atual (exceto as 3 tabelas de progresso de edital, exclusivas do dono), mas `INSERT`/`UPDATE`/`DELETE` exigem o dono (`auth.uid()` vinculado a `usuarios.auth_id`).
+- **Dados do aluno são owner-only; conteúdo editorial é aberto**: questões, matérias e taxonomia publicadas são legíveis por visitantes. Dados de estudo exigem o dono tanto para leitura quanto para escrita (`auth.uid()` vinculado a `usuarios.auth_id`), com views públicas mínimas para comentários e simulados públicos.
 - **Escrita em dados do aluno exige identidade de dono**: o JWT (`auth.uid()` vinculado a `usuarios.auth_id`) e as policies RLS impedem escrita em dados de outro aluno. Feedbacks e caches de IA são gravados somente pela Edge Function `secure-global-write`, que valida o aluno, o payload e o rate limit.
 - **A chave `service_role` nunca** faz parte deste app: a gestão de conteúdo roda num painel separado, com 2FA próprio.
 - **Perfis legados são adotados no 1º login**: alunos das eras anteriores ao Supabase Auth (web/SaaS e desktop passwordless) têm o perfil re-vinculado à conta Auth pelo próprio RLS, sem duplicação.
+- **Sessão e conteúdo rico protegidos**: `FLASK_SECRET_KEY` fraca/placeholder impede o startup; logs de autorização não serializam a sessão; HTML/Markdown passa por `nh3` + DOMPurify; `script-src` usa nonce e não permite `'unsafe-inline'`.
 - Detalhes completos: [docs/banco_dados.md](docs/banco_dados.md)
 
 <a id="instalacao"></a>
@@ -115,7 +116,12 @@ O projeto utiliza **UTF-8 como encoding padrão** (Python 3.15+ adota UTF-8 por 
 .\rodar_testes.bat          # ou: python -m unittest discover -s tests
 ```
 
-São **290 testes** que não exigem um banco real para passar, cobrindo login e cadastro, re-link de perfis legados, questões e streaks, filtro de status, simulados, flashcards (incluindo rota global, estado vazio e validações da revisão), editais, IA/BYOK, contexto legislativo (RAG leve), feedback de respostas da IA, cadernos, resumos, taxonomia pública, honeypots de segurança e equivalência das otimizações de performance. Especificação completa em [tests/README.md](tests/README.md).
+```powershell
+npm test                   # suíte JavaScript/Jest
+pre-commit run --all-files # Gitleaks (após: pip install pre-commit; pre-commit install)
+```
+
+São **437 testes Python** e **143 testes Jest** que não exigem um banco real para passar, cobrindo login e cadastro, re-link de perfis legados, questões e streaks, filtro de status, simulados, flashcards (incluindo rota global, estado vazio e validações da revisão), editais, IA/BYOK, contexto legislativo (RAG leve), feedback de respostas da IA, cadernos, resumos, taxonomia pública, honeypots de segurança, sanitização/CSP e equivalência das otimizações de performance. Especificação completa em [tests/README.md](tests/README.md).
 
 <a id="documentacao"></a>
 ## 📚 Documentação
@@ -126,6 +132,7 @@ São **290 testes** que não exigem um banco real para passar, cobrindo login e 
 | [DESIGN.md](DESIGN.md) | Design system, temas e painel do aluno |
 | [docs/desktop.md](docs/desktop.md) | Shell Electron (app instalável) |
 | [docs/banco_dados.md](docs/banco_dados.md) | Banco, RLS e modelo de segurança |
+| [docs/security-audit/remediacao-2026-12-17.md](docs/security-audit/remediacao-2026-12-17.md) | Adendo com correções e evidências da auditoria de segurança |
 | [docs/rotas/](docs/rotas/) | Cada blueprint documentado — inclui [painel e estatísticas](docs/rotas/aluno.md) |
 | [docs/utils.md](docs/utils.md) · [docs/extensoes.md](docs/extensoes.md) | Utilitários e extensões Flask |
 | [site/README.md](site/README.md) | Página pública de confirmação de e-mail (GitHub Pages) |

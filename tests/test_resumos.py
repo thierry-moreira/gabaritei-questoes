@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 # Configura o ambiente de testes
 os.environ['FLASK_ENV'] = 'development'
-os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-resumos')
+os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', '9f4c2a7e61b83d0f5c9a2e74d18f6b3c0a95e7d2416fb8c3a70d5e29164f8b6a2c')
 
 from app import app
 
@@ -72,7 +72,7 @@ class TestResumosBlueprint(unittest.TestCase):
 
         # Mock do nome da matéria
         mock_res_materia = MagicMock()
-        mock_res_materia.data = {"nome_materia": "Direito Penal"}
+        mock_res_materia.data = {"id_materia": 3, "nome_materia": "Direito Penal"}
 
         # Mock da listagem de resumos
         mock_res_lista = MagicMock()
@@ -90,6 +90,7 @@ class TestResumosBlueprint(unittest.TestCase):
         self.assertIn('class="btn btn-link text-muted p-0 btn-reportar-resumo"', conteudo)
         self.assertIn('data-questao-id="4241"', conteudo)
         self.assertNotIn('onclick="reportarRespostaIA(', conteudo)
+        self.assertIn('data-args=\'[3, 1]\'', conteudo)
 
     @patch('rotas.resumos.supabase')
     @patch('flask_login.utils._get_user')

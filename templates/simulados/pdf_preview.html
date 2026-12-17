@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ simulado.titulo }} - Gabaritei Questões</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/pdf_style.css') }}">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" defer></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous" defer></script>
     <script src="{{ url_for('static', filename='js/katex_utils.js') }}" defer></script>
     <style>
         /* Tela: moldura de folha A4 centralizada; impressão: só o documento */
@@ -30,15 +30,16 @@
 
     <div class="barra-acoes">
         <a href="/aluno/simulados" class="btn-preview">← Voltar para Simulados</a>
-        <button onclick="imprimirOuPDF(this)" class="btn-preview btn-preview-primario">🖨️ Imprimir / Salvar PDF</button>
+        <button data-acao="imprimirOuPDF" data-pass-element="true" class="btn-preview btn-preview-primario">🖨️ Imprimir / Salvar PDF</button>
     </div>
 
     <div class="folha-preview">
         {% include 'simulados/_pdf_corpo.html' %}
     </div>
 
+    <script src="{{ url_for('static', filename='js/eventos.js') }}"></script>
     <script src="{{ url_for('static', filename='js/imprimir_ou_pdf.js') }}"></script>
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         document.addEventListener('DOMContentLoaded', function () {
             const folha = document.querySelector('.folha-preview');
             if (folha && window.GabariteiMath) {

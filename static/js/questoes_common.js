@@ -46,10 +46,11 @@ function chamarIA(botao) {
                 const btnConfig = msg.includes('não configurada')
                     ? '<a href="/aluno/conta" class="btn btn-sm btn-premium-save mt-2">Configurar minha chave de IA</a>'
                     : '';
+                const msgSegura = window.GabariteiSanitizacao.textoParaHtml(msg);
                 divTexto.innerHTML =
                     '<div class="alert alert-warning rounded-4 text-center py-4 px-3 mb-0">' +
                     '<i class="bi bi-key-fill fs-2 d-block mb-2"></i>' +
-                    '<span class="small d-block">' + msg + '</span>' + btnConfig +
+                    '<span class="small d-block">' + msgSegura + '</span>' + btnConfig +
                     '</div>';
                 return;
             }
@@ -98,10 +99,10 @@ function chamarIA(botao) {
                         htmlRaw = htmlRaw.replace(PLACEHOLDER(i), block);
                     });
 
-                    divTexto.innerHTML = htmlRaw;
+                    divTexto.innerHTML = window.GabariteiSanitizacao.sanitizarHtml(htmlRaw);
                 }
             } else {
-                divTexto.innerHTML = data.explicacao.replace(/\n/g, '<br>');
+                window.GabariteiSanitizacao.atribuirTextoComQuebras(divTexto, data.explicacao);
             }
 
             if (window.GabariteiMath) {
@@ -173,7 +174,7 @@ function gerarEstudoIA(idQuestao, tipo) {
                 Swal.fire({
                     icon: 'error',
                     title: 'Ocorreu um problema',
-                    html: data.error || 'Não foi possível gerar o conteúdo agora.'
+                    text: data.error || 'Não foi possível gerar o conteúdo agora.'
                 });
             }
         })
@@ -576,7 +577,7 @@ function initQuestoes() {
                         Swal.fire({
                             icon: 'error',
                             title: 'Resposta não registrada',
-                            html: data.error || 'Não foi possível registrar sua resposta. Tente novamente.',
+                            text: data.error || 'Não foi possível registrar sua resposta. Tente novamente.',
                             confirmButtonColor: 'var(--premium-accent)',
                             confirmButtonText: 'Fechar'
                         });
@@ -682,9 +683,10 @@ function carregarListaCadernos() {
                 btn.type = 'button';
                 btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3';
                 btn.innerHTML = `
-                <span class="fw-bold text-dark text-truncate me-2">${c.nome_caderno}</span>
+                <span class="fw-bold text-dark text-truncate me-2"></span>
                 <i class="bi bi-plus-circle-fill text-success fs-5"></i>
             `;
+                btn.querySelector('span').textContent = c.nome_caderno;
                 btn.onclick = () => confirmarSalvar(c.id_caderno);
                 lista.appendChild(btn);
             });
@@ -816,6 +818,7 @@ window.deletarFiltro = function (idFiltro) {
 // Exposto para testes unitários (no navegador, declarações de função já são
 // propriedades de window; no CommonJS do Jest isso precisa ser explícito).
 window.carregarComentarios = carregarComentarios;
+window.chamarIA = chamarIA;
 
 // Chamar init ao carregar
 document.addEventListener('DOMContentLoaded', () => {

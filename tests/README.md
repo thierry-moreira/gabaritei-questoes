@@ -46,7 +46,7 @@ caminho_do_projeto\tests\
     └── test_painel_metricas.py
 ```
 
-No estado atual a suíte soma **290 testes**, executados com `python -m unittest discover -s tests`.
+No estado atual a suíte soma **437 testes Python**, executados com `python -m unittest discover -s tests`, e **143 testes Jest**, executados com `npm test`.
 
 ### 1. Modelos (`test_modelos.py`)
 Valida o comportamento das classes de dados (representando tabelas e registros do Supabase), garantindo consistência na modelagem e lógica interna.

@@ -140,7 +140,7 @@
                         <div class="calendar-toggle-target">
                             <button class="btn btn-dark btn-sm rounded-circle border-0" type="button"
                                 style="background: var(--cal-btn-bg); color: var(--cal-text);"
-                                onclick="toggleCalendarCollapse()" id="btn-collapse-cal">
+                                data-acao="toggleCalendarCollapse" id="btn-collapse-cal">
                                 <i class="bi bi-chevron-down opacity-50 transition-all" id="icon-collapse-cal"></i>
                             </button>
                         </div>
@@ -153,9 +153,9 @@
                                 style="font-size: 0.9rem; color: #8b949e;">--</span>
                             <div class="d-flex gap-2">
                                 <i class="bi bi-chevron-left small opacity-50 cursor-pointer"
-                                    onclick="changeMonth(-1)"></i>
+                                    data-acao="changeMonth" data-args="[-1]"></i>
                                 <i class="bi bi-chevron-right small opacity-50 cursor-pointer"
-                                    onclick="changeMonth(1)"></i>
+                                    data-acao="changeMonth" data-args="[1]"></i>
                             </div>
                         </div>
 
@@ -195,7 +195,7 @@
                         <div
                             class="mt-4 pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
                             <div class="d-flex align-items-center gap-2">
-                                <button class="btn btn-meta-control" onclick="adjustMeta(-5)">
+                                <button class="btn btn-meta-control" data-acao="adjustMeta" data-args="[-5]">
                                     <i class="bi bi-dash"></i>
                                 </button>
                                 <div class="text-center px-1" style="min-width: 45px;">
@@ -203,12 +203,12 @@
                                     <small class="d-block text-muted"
                                         style="font-size: 0.6rem; margin-top: -4px;">QUESTÕES</small>
                                 </div>
-                                <button class="btn btn-meta-control" onclick="adjustMeta(5)">
+                                <button class="btn btn-meta-control" data-acao="adjustMeta" data-args="[5]">
                                     <i class="bi bi-plus"></i>
                                 </button>
                             </div>
                             <button class="btn btn-premium-gradient btn-sm px-3 py-2 fw-bold" id="btn-salvar-meta"
-                                onclick="saveMeta()">
+                                data-acao="saveMeta">
                                 SALVAR META
                             </button>
                         </div>

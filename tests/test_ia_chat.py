@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 # Configura o ambiente de testes
 os.environ['FLASK_ENV'] = 'development'
-os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', 'teste-chave-secreta-ia-provisoria')
+os.environ['FLASK_SECRET_KEY'] = os.environ.get('FLASK_SECRET_KEY', '9f4c2a7e61b83d0f5c9a2e74d18f6b3c0a95e7d2416fb8c3a70d5e29164f8b6a2c')
 
 from app import app
 from escrita_global import ErroEscritaGlobal
@@ -35,13 +35,17 @@ class TestIAChatBlueprint(unittest.TestCase):
     # Testes da Rota de Explicação Pedagógica (/api/ia_explica)
     # -------------------------------------------------------------------------
 
-    def test_regras_latex_exigem_comandos_nativos_e_indices_com_chaves(self):
-        for comando in ('\\sin', '\\cos', '\\tan', '\\sec', '\\csc', '\\cot'):
+    def test_regras_latex_preservam_nomenclatura_brasileira(self):
+        for comando in (
+            '\\operatorname{sen}', '\\operatorname{tan}', '\\cos',
+            '\\operatorname{cotg}', '\\operatorname{cosec}', '\\sec',
+        ):
             with self.subTest(comando=comando):
                 self.assertIn(comando, REGRAS_LATEX_KATEX)
-        for comando_proibido in ('\\sen', '\\tg', '\\cotg', '\\cosec'):
+        for comando_proibido in ('\\sin', '\\tg', '\\cot', '\\csc'):
             with self.subTest(comando_proibido=comando_proibido):
                 self.assertIn(comando_proibido, REGRAS_LATEX_KATEX)
+        self.assertIn('sem LaTeX', REGRAS_LATEX_KATEX)
         self.assertIn('^{...}', REGRAS_LATEX_KATEX)
         self.assertIn('_{...}', REGRAS_LATEX_KATEX)
 

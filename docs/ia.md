@@ -19,6 +19,13 @@ O app do aluno **não tem chave de IA própria**: cada aluno usa a **própria ch
 - `/api/ia/gerar_estudo`: `TEMPERATURE_GPT = 0.3`.
 - Caches e persistência no Supabase preservados: `explicacoes_ia` (global por questão), `ia_cache_estudo` (global por questão+tipo), `resumos_estudo`/`flashcards` (por aluno). A gravação dos caches globais passa pela Edge Function `secure-global-write` (ver `docs/banco_dados.md`), que valida o JWT do aluno e o rate limit; uma falha no cache nunca impede a entrega do conteúdo gerado.
 
+## Sanitização de HTML, Markdown e fórmulas
+
+- Explicações, resumos e flashcards gerados passam por `sanitizacao.sanitizar_html_rico` (`nh3`) antes da gravação. Essa defesa não depende das instruções do prompt.
+- Todo Markdown/HTML dinâmico no navegador passa por `static/js/sanitizacao.js` e DOMPurify antes de `innerHTML`; mensagens sem necessidade de HTML usam `textContent` ou DOM seguro.
+- A allowlist preserva formatação necessária (`b`, `strong`, `mark`, listas, tabelas, imagens e links HTTP/HTTPS), removendo scripts, handlers, URLs perigosas e conteúdo ativo. Se uma biblioteca não carregar, a saída degrada para texto escapado.
+- O KaTeX usa a versão 0.19.1, com `trust: false`, e só processa o DOM já sanitizado. Enunciados, alternativas e textos de apoio ricos usam o filtro Jinja `rich_html`.
+
 ## Contexto legislativo (RAG leve)
 
 Para o modelo não alucinar (nem citar revogados) dispositivos legais, a `/api/ia_explica` recupera trechos do corpus curado `legislacao_artigos` e os injeta no prompt antes de gerar:

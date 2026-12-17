@@ -1,0 +1,42 @@
+import unittest
+
+from sanitizacao import sanitizar_html_rico
+
+
+class TestSanitizacaoHtmlRico(unittest.TestCase):
+    def test_remove_conteudo_ativo_handlers_e_urls_perigosas(self):
+        bruto = (
+            '<script>window.__xss=1</script><img src="x" onerror="window.__xss=1">'
+            '<a href="javascript:alert(1)" onclick="alert(1)">link</a>'
+            '<svg onload="alert(1)"></svg>'
+        )
+        limpo = sanitizar_html_rico(bruto)
+        self.assertNotIn('script', limpo.lower())
+        self.assertNotIn('onerror', limpo.lower())
+        self.assertNotIn('onclick', limpo.lower())
+        self.assertNotIn('onload', limpo.lower())
+        self.assertNotIn('javascript:', limpo.lower())
+        self.assertNotIn('<svg', limpo.lower())
+
+    def test_preserva_formatacao_links_imagens_e_latex_permitidos(self):
+        bruto = (
+            '<b>negrito</b> <mark>destaque</mark> '
+            '<a href="https://example.com">seguro</a> '
+            '<img src="/imagem.png" alt="figura"> \\(x^{2}\\)'
+        )
+        limpo = sanitizar_html_rico(bruto)
+        self.assertIn('<b>negrito</b>', limpo)
+        self.assertIn('<mark>destaque</mark>', limpo)
+        self.assertIn('href="https://example.com"', limpo)
+        self.assertIn('rel="noopener noreferrer"', limpo)
+        self.assertIn('src="/imagem.png"', limpo)
+        self.assertIn('\\(x^{2}\\)', limpo)
+
+    def test_none_vira_texto_vazio_e_tipos_compostos_sao_rejeitados(self):
+        self.assertEqual(sanitizar_html_rico(None), '')
+        with self.assertRaises(TypeError):
+            sanitizar_html_rico(['<b>inválido</b>'])
+
+
+if __name__ == '__main__':
+    unittest.main()
