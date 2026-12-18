@@ -1,5 +1,5 @@
 // ============================================================
-// Gabaritei Aluno — shell Electron do app do aluno (Flask local)
+// Gabaritei Questões — shell Electron do app do aluno (Flask local)
 // ------------------------------------------------------------
 // Dev:      spawna o Python do venv do repo com app.py
 // Prod:     spawna o backend empacotado (PyInstaller) de resources/backend
@@ -33,6 +33,9 @@ const TEM_TITLEBAR_OVERLAY = process.platform === 'win32' || process.platform ==
 const COR_HEX_RE = /^#[0-9a-f]{6}$/i;
 
 const ehDev = !app.isPackaged;
+
+// Preserva sessões e configurações locais após a mudança do nome exibido.
+app.setPath('userData', path.join(app.getPath('appData'), 'Gabaritei Aluno'));
 
 let backend = null;
 let janela = null;
@@ -119,7 +122,7 @@ async function criarJanela() {
     minHeight: 700,
     show: false,
     autoHideMenuBar: true,
-    title: 'Gabaritei Aluno',
+    title: 'Gabaritei Questões',
     backgroundColor: '#f1f5f9',
     ...(TEM_TITLEBAR_OVERLAY ? {
       titleBarStyle: 'hidden',

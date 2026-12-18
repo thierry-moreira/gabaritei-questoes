@@ -1,6 +1,6 @@
 {
   "name": "gabaritei-aluno",
-  "productName": "Gabaritei Aluno",
+  "productName": "Gabaritei Questões",
   "version": "1.1.0",
   "description": "App do aluno do Gabaritei Questões — shell Electron sobre o Flask local",
   "main": "main.js",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "com.gabaritei.aluno",
-    "productName": "Gabaritei Aluno",
+    "productName": "Gabaritei Questões",
     "icon": "../static/icone.ico",
     "directories": {
       "output": "dist"

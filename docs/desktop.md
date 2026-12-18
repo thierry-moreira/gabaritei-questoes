@@ -1,4 +1,4 @@
-# Gabaritei Aluno — Shell Electron (desktop/)
+# Gabaritei Questões — Shell Electron (desktop/)
 
 ## Arquitetura
 O app do aluno é o **Flask de sempre** (`app.py`, porta 5000, host `127.0.0.1`); o Electron é apenas a "casca" desktop:
@@ -19,6 +19,7 @@ desktop/main.js (shell Electron)
 - O app não distribui nenhum segredo de autenticação além da ANON key pública: a autorização usa o JWT do aluno e as policies RLS. Não existe `APP_TOKEN`, `x-app-token` ou `token.local.js` no pipeline.
 - As credenciais chegam ao backend via **variáveis de ambiente do processo spawnado** (não via `.env` no pacote) — `load_dotenv()` não sobrescreve variáveis existentes, então o que o shell passa vence.
 - `FLASK_SECRET_KEY` é persistente (`userData/secret.key`, gerada 1x na primeira execução): a sessão Flask sobrevive entre execuções — necessária porque o login do Auth é lembrado via refresh token. Não há segredo estático no binário (a chave nasce na máquina do usuário).
+- O nome exibido é **Gabaritei Questões**, mas o `userData` permanece fixado na pasta legada `Gabaritei Aluno` para preservar sessões e configurações locais nas atualizações.
 - A janela roda com `contextIsolation: true`, `sandbox: true` e `nodeIntegration: false`. A única ponte com o renderer é `preload.js`, que expõe via `contextBridge` apenas `electronAPI.printToPDF()` e `electronAPI.isElectron`.
 
 ## Desenvolvimento
