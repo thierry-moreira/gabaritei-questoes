@@ -32,6 +32,21 @@ class TestSanitizacaoHtmlRico(unittest.TestCase):
         self.assertIn('src="/imagem.png"', limpo)
         self.assertIn('\\(x^{2}\\)', limpo)
 
+    def test_preserva_imagem_base64_sem_liberar_data_em_links(self):
+        imagem = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB'
+        bruto = (
+            f'<figure class="image"><img src="{imagem}" alt="figura"></figure>'
+            '<a href="data:text/html;base64,PGI+aGVhZDwvYj4=">link</a>'
+            '<img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=">'
+        )
+
+        limpo = sanitizar_html_rico(bruto)
+
+        self.assertIn(f'src="{imagem}"', limpo)
+        self.assertIn('alt="figura"', limpo)
+        self.assertNotIn('href="data:', limpo)
+        self.assertNotIn('data:image/svg+xml', limpo)
+
     def test_none_vira_texto_vazio_e_tipos_compostos_sao_rejeitados(self):
         self.assertEqual(sanitizar_html_rico(None), '')
         with self.assertRaises(TypeError):

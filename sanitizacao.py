@@ -19,13 +19,34 @@ _ATRIBUTOS_RICOS = {
     "col": {"span"},
     "colgroup": {"span"},
 }
+_PREFIXOS_IMAGEM_BASE64 = tuple(
+    f"data:image/{mime};base64,"
+    for mime in ("png", "jpeg", "webp", "gif")
+)
+
+
+def _filtrar_atributo_rico(tag: str, atributo: str, valor: str) -> str | None:
+    """Restringe URLs data: a imagens rasterizadas embutidas no enunciado."""
+    valor_normalizado = valor.casefold()
+    if not valor_normalizado.startswith("data:"):
+        return valor
+    if (
+        tag == "img"
+        and atributo == "src"
+        and valor_normalizado.startswith(_PREFIXOS_IMAGEM_BASE64)
+    ):
+        return valor
+    return None
+
+
 _CLEANER = nh3.Cleaner(
     tags=_TAGS_RICOS,
     clean_content_tags={"script", "style", "iframe", "object", "embed", "form", "svg", "math"},
     attributes=_ATRIBUTOS_RICOS,
+    attribute_filter=_filtrar_atributo_rico,
     strip_comments=True,
     link_rel="noopener noreferrer",
-    url_schemes={"http", "https", "mailto"},
+    url_schemes={"http", "https", "mailto", "data"},
 )
 
 
