@@ -30,7 +30,7 @@ class TestAlunoQuestaoFlask(unittest.TestCase):
         with app.test_request_context(url):
             return render_template_string(
                 '{% import "components/sidebar_filtros.html" as filtros with context %}'
-                '{{ filtros.render_sidebar_filtros([], [], [], [], [], [], tags=["Miscelânea", "Jurisprudência/Súmula", "Doutrina"]) }}'
+                '{{ filtros.render_sidebar_filtros([], [], [], [{"id_nivel": 1, "descritivo_nivel": "Fundamental"}, {"id_nivel": 2, "descritivo_nivel": "Superior"}], [], [], tags=["Miscelânea", "Jurisprudência/Súmula", "Doutrina"]) }}'
             )
 
     def test_filtro_status_padrao_todas(self):
@@ -51,6 +51,18 @@ class TestAlunoQuestaoFlask(unittest.TestCase):
         )
         self.assertIn('name="tag"', html)
         self.assertIn('value="Jurisprudência/Súmula"', html)
+
+    def test_filtros_tag_e_escolaridade_preservam_multiplos_valores_da_url(self):
+        html = self._renderizar_filtro_status(
+            '/aluno/questoes?tag=Jurisprud%C3%AAncia%2FS%C3%BAmula'
+            '&tag=Doutrina&id_nivel=1&id_nivel=2'
+        )
+
+        self.assertNotIn('id="tag1" checked', html)
+        self.assertIn('id="tag2" checked', html)
+        self.assertIn('id="tag3" checked', html)
+        self.assertIn('id="nivel1" checked', html)
+        self.assertIn('id="nivel2" checked', html)
 
     # -------------------------------------------------------------------------
     # Testes de Painel e Dashboards (GET)

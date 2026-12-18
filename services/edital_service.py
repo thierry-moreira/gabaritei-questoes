@@ -401,7 +401,21 @@ def _preferencias(dados) -> dict[str, Any]:
         try: data = date.fromisoformat(str(data)[:10]).isoformat()
         except ValueError as exc: raise DadosEditalInvalidos("data da prova inválida") from exc
     filtros = _dict(dados.get("filtros"))
-    limpos: dict[str, Any] = {campo: _texto_opcional(filtros.get(campo), campo) for campo in ("modalidade", "escolaridade")}
+    limpos: dict[str, Any] = {
+        "modalidade": _texto_opcional(filtros.get("modalidade"), "modalidade")
+    }
+    escolaridade_bruta = filtros.get("escolaridade")
+    valores = (
+        list(escolaridade_bruta)
+        if isinstance(escolaridade_bruta, (list, tuple))
+        else [escolaridade_bruta]
+    )
+    escolaridades = []
+    for valor in valores:
+        texto = _texto_opcional(valor, "escolaridade")
+        if texto and texto not in escolaridades:
+            escolaridades.append(texto)
+    limpos["escolaridade"] = escolaridades
     ano = filtros.get("ano_minimo")
     limpos["ano_minimo"] = _int(ano, "ano mínimo") if ano not in (None, "") else None
     tamanho = _int(dados.get("tamanho_sessao") or cfg.TAMANHO_SESSAO_PADRAO, "tamanho da sessão")

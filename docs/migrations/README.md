@@ -42,16 +42,20 @@ Arquivos, na ordem obrigatória:
 | 6 | `edital_v2_fase1_indice_blocos_usuario.sql` | Incremento posterior aos advisors para cobrir a FK `editais_blocos.id_usuario`. |
 | 7 | `edital_v2_cards_colunas_historico_explicitas.sql` | Corrige `id_edital` ambíguo nos cards após a nova coluna do histórico; incluída na integração. |
 | 8 | `edital_v2_historico_por_edital.sql` | Isola métricas, inéditas, revisões, cards, evolução e pools pelo `id_edital`, sem backfill do histórico global. |
+| 9 | `edital_v2_escolaridade_multipla.sql` | Aceita arrays de escolaridades no pool com `OR`, preservando o formato legado em string e a lista vazia como ausência de filtro. |
 
 Testes:
 
 - `test_edital_v2_fase1.sql` e `test_edital_v2_fase3.sql`: asserções estruturais com `rollback`;
-- `test_edital_v2_integracao.sql`: criação, RLS entre dois alunos e idempotência com `rollback`;
+- `test_edital_v2_integracao.sql`: criação, RLS entre dois alunos, idempotência e escolaridade múltipla/legada com `rollback`;
 - `tests/edital/`: funções puras, serviços, repositório, rotas e renderização;
 - `static/js/__tests__/edital_estudo.test.js`: sessão sem reload e cronômetro;
+- `static/js/__tests__/edital_wizard.test.js`: restauração da escolaridade legada e envio de múltiplos valores;
 - `static/js/__tests__/progresso.test.js`: aplicação e limites das barras compartilhadas.
 
 > **Aplicação autorizada e concluída neste ambiente de produção em 14/12/2026, com isolamento do histórico revisado em 15/12/2026.** As cinco migrations principais e os três incrementos foram registrados no histórico. Os dois testes estruturais e a integração transacional com dois usuários passaram com `rollback`, sem persistir dados de teste. A integração também comprova que resposta global anterior não contamina edital novo. Os testes Python/Jest e a análise `pglast` foram executados. O modo de compatibilidade permanece apenas para outros bancos sem as migrations.
+>
+> **Escolaridade múltipla aplicada em 18/12/2026 (versão `20261218084507`).** A migration `edital_v2_escolaridade_multipla` atualiza somente `fn_edital_pool`, sem mudar assinatura, RLS ou grants. A integração transacional validou arrays com correspondência por `OR`, exclusão quando nenhum valor corresponde, string legada e array vazio. O teste isola a questão via `p_excluir` para evitar o caráter aleatório do corte do pool. Nenhum dado de teste persistiu.
 
 As colunas/tabelas legadas não são removidas. `editais_progresso` e os contadores antigos não são mais escritos pelo fluxo v2. A edição de um edital substitui apenas sua configuração por RPC transacional; o histórico global de respostas é preservado.
 

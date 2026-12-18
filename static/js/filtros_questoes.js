@@ -36,7 +36,9 @@
         'id_orgao',
         'id_cargo',
         'ano',
-        'tipo_questao'
+        'tipo_questao',
+        'tag',
+        'id_nivel'
     ];
 
     var ROTULOS = {
@@ -405,12 +407,6 @@
         var valorId = campoId ? String(campoId.value || '').trim() : '';
         filtros.id_questao = /^\d+$/.test(valorId) ? valorId : '';
 
-        var campoTag = base.querySelector('select[name="tag"]');
-        filtros.tag = campoTag ? String(campoTag.value || '').trim() : '';
-
-        var campoTipo = base.querySelector('select[name="id_nivel"]');
-        filtros.id_nivel = campoTipo ? String(campoTipo.value || '').trim() : '';
-
         var campoStatus = base.querySelector('select[name="status"]');
         filtros.status = campoStatus && campoStatus.value ? String(campoStatus.value) : 'todas';
         return filtros;
@@ -442,40 +438,12 @@
             });
         }
 
-        if (estado.tag) {
-            chips.push({
-                campo: 'tag',
-                valor: String(estado.tag),
-                tipo: 'input',
-                texto: String(estado.tag)
-            });
-        }
-
         if (estado.status && estado.status !== 'todas') {
             chips.push({
                 campo: 'status',
                 valor: String(estado.status),
                 tipo: 'select',
                 texto: TEXTO_STATUS[estado.status] || String(estado.status)
-            });
-        }
-
-        if (estado.id_nivel) {
-            var selectNivel = base.querySelector('select[name="id_nivel"]');
-            var opcao = null;
-            if (selectNivel) {
-                for (var i = 0; i < selectNivel.options.length; i += 1) {
-                    if (selectNivel.options[i].value === String(estado.id_nivel)) {
-                        opcao = selectNivel.options[i];
-                        break;
-                    }
-                }
-            }
-            chips.push({
-                campo: 'id_nivel',
-                valor: String(estado.id_nivel),
-                tipo: 'select',
-                texto: opcao ? String(opcao.textContent || '').trim() : String(estado.id_nivel)
             });
         }
 
@@ -491,12 +459,6 @@
 
         var campoId = base.querySelector('input[name="id_questao"]');
         if (campoId) campoId.value = '';
-
-        var campoTag = base.querySelector('select[name="tag"]');
-        if (campoTag) campoTag.value = '';
-
-        var campoNivel = base.querySelector('select[name="id_nivel"]');
-        if (campoNivel) campoNivel.value = '';
 
         var campoStatus = base.querySelector('select[name="status"]');
         if (campoStatus) campoStatus.value = 'todas';
@@ -538,15 +500,9 @@
         } else if (chip.campo === 'status') {
             var status = base.querySelector('select[name="status"]');
             if (status) status.value = 'todas';
-        } else if (chip.campo === 'id_nivel') {
-            var nivel = base.querySelector('select[name="id_nivel"]');
-            if (nivel) nivel.value = '';
         } else if (chip.campo === 'id_questao') {
             var campoId = base.querySelector('input[name="id_questao"]');
             if (campoId) campoId.value = '';
-        } else if (chip.campo === 'tag') {
-            var campoTag = base.querySelector('select[name="tag"]');
-            if (campoTag) campoTag.value = '';
         }
 
         emitir(base);

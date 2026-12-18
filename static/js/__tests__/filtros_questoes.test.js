@@ -28,12 +28,28 @@ function montarDom() {
     document.body.innerHTML = `
         <div class="filtros-campos" data-filtros-campos>
             <input class="check-materia" type="checkbox" name="id_materia" value="1" checked>
-            <select name="tag">
-                <option value="">Todas as tags</option>
-                <option value="Miscelânea">Miscelânea</option>
-                <option value="Jurisprudência/Súmula">Jurisprudência/Súmula</option>
-                <option value="Doutrina">Doutrina</option>
-            </select>
+            <div id="list-tags">
+                <div class="form-check">
+                    <input type="checkbox" name="tag" value="Miscelânea" id="tag1">
+                    <label for="tag1">Miscelânea</label>
+                </div>
+                <div class="form-check">
+                    <input type="checkbox" name="tag" value="Jurisprudência/Súmula" id="tag2">
+                    <label for="tag2">Jurisprudência/Súmula</label>
+                </div>
+                <div class="form-check">
+                    <input type="checkbox" name="tag" value="Doutrina" id="tag3">
+                    <label for="tag3">Doutrina</label>
+                </div>
+            </div>
+            <div class="form-check">
+                <input type="checkbox" name="id_nivel" value="1" id="nivel1">
+                <label for="nivel1">Fundamental</label>
+            </div>
+            <div class="form-check">
+                <input type="checkbox" name="id_nivel" value="2" id="nivel2">
+                <label for="nivel2">Superior</label>
+            </div>
             <div id="list-assuntos"></div>
             <div id="list-orgaos">
                 <div class="item-filtro">
@@ -260,7 +276,7 @@ describe('filtros de órgão e cargo — órgão implica cargos', () => {
     });
 });
 
-describe('filtro de tag da questão', () => {
+describe('filtros múltiplos de tag e escolaridade', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         window.history.replaceState({}, '', '/');
@@ -268,33 +284,56 @@ describe('filtro de tag da questão', () => {
         carregarModulo();
     });
 
-    test('lê e descreve a tag como um chip independente', () => {
-        const campoTag = document.querySelector('select[name="tag"]');
-        campoTag.value = 'Jurisprudência/Súmula';
+    test('lê várias tags e cria um chip independente para cada uma', () => {
+        document.querySelector('#tag2').checked = true;
+        document.querySelector('#tag3').checked = true;
 
-        expect(window.FiltrosQuestoes.ler(document).tag).toBe('Jurisprudência/Súmula');
-        expect(window.FiltrosQuestoes.descrever(document)).toContainEqual(
+        expect(window.FiltrosQuestoes.ler(document).tag).toEqual([
+            'Jurisprudência/Súmula',
+            'Doutrina',
+        ]);
+        const chips = window.FiltrosQuestoes.descrever(document)
+            .filter(chip => chip.campo === 'tag');
+        expect(chips).toEqual([
             expect.objectContaining({
-                campo: 'tag',
                 valor: 'Jurisprudência/Súmula',
                 texto: 'Jurisprudência/Súmula',
-            })
-        );
+                tipo: 'checkbox',
+            }),
+            expect.objectContaining({ valor: 'Doutrina', texto: 'Doutrina' }),
+        ]);
     });
 
-    test('remove e limpa o filtro de tag', () => {
-        const campoTag = document.querySelector('select[name="tag"]');
-        campoTag.value = 'Doutrina';
+    test('lê várias escolaridades com os textos das opções nos chips', () => {
+        document.querySelector('#nivel1').checked = true;
+        document.querySelector('#nivel2').checked = true;
 
-        const chipTag = window.FiltrosQuestoes
-            .descrever(document)
-            .find(chip => chip.campo === 'tag');
+        expect(window.FiltrosQuestoes.ler(document).id_nivel).toEqual(['1', '2']);
+        expect(window.FiltrosQuestoes.descrever(document)
+            .filter(chip => chip.campo === 'id_nivel')).toEqual([
+                expect.objectContaining({ valor: '1', texto: 'Fundamental' }),
+                expect.objectContaining({ valor: '2', texto: 'Superior' }),
+            ]);
+    });
+
+    test('remove somente o valor do chip e limpa todas as seleções', () => {
+        const camposTag = Array.from(document.querySelectorAll('input[name="tag"]'));
+        camposTag[0].checked = true;
+        camposTag[1].checked = true;
+        document.querySelector('#nivel1').checked = true;
+
+        const chipTag = window.FiltrosQuestoes.descrever(document)
+            .find(chip => chip.campo === 'tag' && chip.valor === 'Miscelânea');
         window.FiltrosQuestoes.remover(document, chipTag);
-        expect(campoTag.value).toBe('');
 
-        campoTag.value = 'Miscelânea';
+        expect(camposTag[0].checked).toBe(false);
+        expect(camposTag[1].checked).toBe(true);
+        expect(window.FiltrosQuestoes.ler(document).tag).toEqual(['Jurisprudência/Súmula']);
+
         window.FiltrosQuestoes.limpar(document);
-        expect(campoTag.value).toBe('');
-        expect(window.FiltrosQuestoes.ler(document).tag).toBe('');
+        expect(camposTag.every(campo => !campo.checked)).toBe(true);
+        expect(document.querySelector('#nivel1').checked).toBe(false);
+        expect(window.FiltrosQuestoes.ler(document).tag).toEqual([]);
+        expect(window.FiltrosQuestoes.ler(document).id_nivel).toEqual([]);
     });
 });

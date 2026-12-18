@@ -157,6 +157,10 @@ class TestIAChatBlueprint(unittest.TestCase):
         self.assertIn(REGRAS_LATEX_KATEX, kwargs.get('system_prompt', ''))
         self.assertIn('NUNCA use cifrão ($)', kwargs.get('system_prompt', ''))
         self.assertNotIn('Use $ ... $', kwargs.get('system_prompt', ''))
+        self.assertNotIn('CONTEXTO LEGISLATIVO OFICIAL', kwargs.get('system_prompt', ''))
+        prompt_usuario = kwargs.get('conteudo')[0]['text']
+        self.assertNotIn('Contexto legislativo oficial', prompt_usuario)
+        self.assertNotIn('contexto_legislacao', mock_escrever.call_args.kwargs)
 
     @patch('rotas.questao.ia_configurada', return_value=True)
     @patch('utils.current_user')

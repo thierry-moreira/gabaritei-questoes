@@ -4,7 +4,11 @@ from flask_login import current_user
 
 from banco_dados_aluno import supabase
 from extensoes import limiter
-from filtros_questoes import aplicar_filtro_hierarquico, normalizar_tags_questao
+from filtros_questoes import (
+    aplicar_filtro_hierarquico,
+    normalizar_filtros,
+    normalizar_tags_questao,
+)
 from utils import safe_execute, aluno_required
 
 simulado_bp = Blueprint('simulado', __name__)
@@ -99,7 +103,7 @@ def _ranking_simulado(id_simulado):
 
 CAMPOS_SELECAO_SIMULADO = (
     'id_questao, ano, id_cargo, id_banca, id_orgao, '
-    'tipo_questao, id_topico, id_subtopico'
+    'tipo_questao, id_topico, id_subtopico, id_nivel'
 )
 
 # Teto de candidatos lidos por bloco de matéria. O sorteio balanceado trabalha
@@ -233,7 +237,8 @@ def painel_simulados():
 def gerar_simulado():
     titulo = request.form.get('titulo')
     privacidade = request.form.get('privacidade')
-    id_nivel = request.form.get('id_nivel')
+    niveis_brutos = request.form.getlist('id_nivel[]') or request.form.getlist('id_nivel')
+    ids_niveis = normalizar_filtros({'id_nivel': niveis_brutos})['id_nivel']
     
     eh_privado = True if privacidade == 'privado' else False
 
@@ -279,7 +284,7 @@ def gerar_simulado():
             if mat:
                 query = query.eq('id_materia', mat)
             
-            if id_nivel: query = query.eq('id_nivel', id_nivel)
+            if ids_niveis: query = query.in_('id_nivel', ids_niveis)
             if f_bancas: query = query.in_('id_banca', f_bancas)
             query = aplicar_filtro_hierarquico(
                 query, 'id_orgao', f_orgaos, 'id_cargo', f_cargos
@@ -304,6 +309,7 @@ def gerar_simulado():
                 'id_orgao': f_orgaos,
                 'id_cargo': f_cargos,
                 'tipo_questao': f_tipos,
+                'id_nivel': ids_niveis,
                 'id_topico': ids_topicos,
                 'id_subtopico': ids_subtopicos,
             }

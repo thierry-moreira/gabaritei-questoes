@@ -19,12 +19,14 @@ class RenderizacaoV2Test(RotasBase):
 
     def test_wizard_tres_passos_e_partial_compartilhado(self):
         wizard = {"catalogo": {"materias": [{"id_materia": 1, "nome_materia": "Português", "topicos": []}]},
-            "bancas": [], "orgaos": [], "cargos": [], "escolaridades": [], "modalidades": [], "modelos": [], "editais": []}
+            "bancas": [], "orgaos": [], "cargos": [], "escolaridades": ["Fundamental", "Superior"], "modalidades": [], "modelos": [], "editais": []}
         with patch("rotas.edital.edital_service.obter_dados_wizard", return_value=wizard):
             r = self.get("/aluno/editais/novo")
         self.assertEqual(r.status_code, 200); html = r.get_data(as_text=True)
         self.assertIn("Conteúdo", html); self.assertIn("Pesos", html); self.assertIn("Preferências", html)
         self.assertIn("list-materias", html); self.assertIn("list-assuntos", html)
+        self.assertEqual(html.count('name="escolaridade[]"'), 2)
+        self.assertNotIn('id="escolaridade"', html)
 
     def test_tela_estudo_e_shell_sem_reload(self):
         repo = RepoFake(); dados = edital_service.obter_dashboard(10, 1, repo=repo, agora=AGORA)

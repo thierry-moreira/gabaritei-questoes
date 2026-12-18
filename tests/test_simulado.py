@@ -369,12 +369,13 @@ class TestSimuladoFiltrosMultiplos(unittest.TestCase):
             'cargos[]': ['4'],
             'anos[]': ['2024', '2025'],
             'tipos_questao[]': ['multipla_escolha', 'certo_errado'],
+            'id_nivel[]': ['1', '2'],
         })
 
         self.assertEqual(response.status_code, 302)
         mocks['view_questoes_completa'].select.assert_called_once_with(
             'id_questao, ano, id_cargo, id_banca, id_orgao, '
-            'tipo_questao, id_topico, id_subtopico'
+            'tipo_questao, id_topico, id_subtopico, id_nivel'
         )
         query.eq.assert_any_call('status', 'publicada')
         query.order.assert_called_once_with('ordem_aleatoria')
@@ -382,6 +383,7 @@ class TestSimuladoFiltrosMultiplos(unittest.TestCase):
         self.assertIn(('id_banca', ['1', '2']), chamadas)
         self.assertIn(('ano', ['2024', '2025']), chamadas)
         self.assertIn(('tipo_questao', ['multipla_escolha', 'certo_errado']), chamadas)
+        self.assertIn(('id_nivel', ['1', '2']), chamadas)
 
         # Órgão/cargo e tópico/subtópico são uma única árvore: os nós marcados
         # se combinam com OR para que um ramo não anule o outro.

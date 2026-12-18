@@ -996,10 +996,10 @@ class TestCadernoBlueprint(unittest.TestCase):
         filtros = normalizar_filtros({'tag': '  Jurisprudência/Súmula  '})
         resultado = aplicar_filtros_questoes(query_view, filtros)
 
-        self.assertEqual(filtros['tag'], 'Jurisprudência/Súmula')
+        self.assertEqual(filtros['tag'], ['Jurisprudência/Súmula'])
         self.assertEqual(
             normalizar_filtros({'tag': 'Tag fora do catálogo'})['tag'],
-            '',
+            [],
         )
         self.assertIs(resultado, query_view)
         query_view.or_.assert_called_once_with(
@@ -1007,6 +1007,26 @@ class TestCadernoBlueprint(unittest.TestCase):
             'and(tags.is.null,tag.eq.Jurisprudência/Súmula)'
         )
         query_view.eq.assert_not_called()
+
+    def test_filtros_multiplos_de_tag_e_escolaridade_usam_ou(self):
+        query = self._query_filtros_encadeavel()
+        filtros = normalizar_filtros({
+            'tag': ['Doutrina', 'Jurisprudência/Súmula', 'Doutrina'],
+            'id_nivel': ['2', '3', '2'],
+        })
+
+        resultado = aplicar_filtros_questoes(query, filtros)
+
+        self.assertIs(resultado, query)
+        self.assertEqual(filtros['tag'], ['Doutrina', 'Jurisprudência/Súmula'])
+        self.assertEqual(filtros['id_nivel'], ['2', '3'])
+        self.assertEqual(normalizar_filtros({'id_nivel': ' 2 '})['id_nivel'], ['2'])
+        query.in_.assert_called_once_with('id_nivel', ['2', '3'])
+        query.or_.assert_called_once_with(
+            'tags.cs.{Doutrina},and(tags.is.null,tag.eq.Doutrina),'
+            'tags.cs.{Jurisprudência/Súmula},'
+            'and(tags.is.null,tag.eq.Jurisprudência/Súmula)'
+        )
 
     @staticmethod
     def _query_filtros_encadeavel():

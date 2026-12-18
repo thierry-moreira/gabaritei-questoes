@@ -52,6 +52,7 @@ _CAMPOS_LISTA_ID = (
     "id_banca",
     "id_orgao",
     "id_cargo",
+    "id_nivel",
 )
 
 
@@ -157,11 +158,10 @@ def normalizar_filtros(fonte):
     status = str(_escalar(fonte, "status") or "todas").strip().lower()
     filtros["status"] = status if status in STATUS_VALIDOS else "todas"
 
-    filtros["id_nivel"] = _id_positivo(_escalar(fonte, "id_nivel")) or ""
     filtros["id_questao"] = (
         _id_positivo(_escalar(fonte, "id_questao"), MAX_ID_QUESTAO) or ""
     )
-    filtros["tag"] = _tag_valida(_escalar(fonte, "tag"))
+    filtros["tag"] = _lista_normalizada(fonte, "tag", _tag_valida)
     return filtros
 
 
@@ -330,16 +330,19 @@ def aplicar_filtros_questoes(
     if filtros.get("ano"):
         query = query.in_("ano", filtros["ano"])
     if filtros.get("id_nivel"):
-        query = query.eq("id_nivel", filtros["id_nivel"])
+        query = query.in_("id_nivel", filtros["id_nivel"])
     if filtros.get("tipo_questao"):
         query = query.in_("tipo_questao", filtros["tipo_questao"])
     if filtros.get("tag"):
-        tag = filtros["tag"]
-        # Questões antigas só usam o fallback quando ``tags`` é NULL. Um array
-        # vazio não contém a tag e não deve reaproveitar a coluna legada.
-        query = query.or_(
-            f"tags.cs.{{{tag}}},and(tags.is.null,tag.eq.{tag})"
-        )
+        condicoes = []
+        for tag in filtros["tag"]:
+            # Questões antigas só usam o fallback quando ``tags`` é NULL. Um
+            # array vazio não contém a tag e não reaproveita a coluna legada.
+            condicoes.extend((
+                f"tags.cs.{{{tag}}}",
+                f"and(tags.is.null,tag.eq.{tag})",
+            ))
+        query = query.or_(",".join(condicoes))
 
     return query
 

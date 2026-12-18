@@ -39,6 +39,15 @@ class PreferenciasTest(unittest.TestCase):
         self.assertEqual(preferencias["banca_alvo"], "FGV")
         self.assertEqual(preferencias["filtros"]["ano_minimo"], 2020)
         self.assertEqual(preferencias["filtros"]["meta_diaria"], 40)
+        self.assertEqual(preferencias["filtros"]["escolaridade"], ["Superior"])
+
+    def test_escolaridades_multiplas_sao_limpas_e_deduplicadas(self):
+        repo = MagicMock(); repo.salvar_edital.return_value = 8
+        dados = self.base()
+        dados["filtros"]["escolaridade"] = [" Superior ", "Fundamental", "Superior", ""]
+        servico.criar_edital(1, dados, repo=repo)
+        preferencias = repo.salvar_edital.call_args.args[4]
+        self.assertEqual(preferencias["filtros"]["escolaridade"], ["Superior", "Fundamental"])
 
     def test_data_invalida(self):
         dados = self.base(); dados["data_prova"] = "errada"

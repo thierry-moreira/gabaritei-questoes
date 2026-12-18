@@ -105,7 +105,7 @@
       titulo: $('#titulo-edital').value.trim(), banca_alvo: $('#banca-alvo').value || null,
       orgao_alvo: $('#orgao-alvo').value.trim() || null, cargo_alvo: $('#cargo-alvo').value.trim() || null,
       data_prova: $('#data-prova').value || null, tamanho_sessao: Number($('#tamanho-sessao').value || 20), meta_diaria: $('#meta-diaria').value ? Number($('#meta-diaria').value) : null,
-      filtros: { modalidade: $('#modalidade').value || null, escolaridade: $('#escolaridade').value || null, ano_minimo: $('#ano-minimo').value ? Number($('#ano-minimo').value) : null },
+      filtros: { modalidade: $('#modalidade').value || null, escolaridade: $$('input[name="escolaridade[]"]:checked').map(input => input.value), ano_minimo: $('#ano-minimo').value ? Number($('#ano-minimo').value) : null },
       blocos: estado.blocos.map(b => ({ nome: b.nome, peso: numero(b.peso) || 1, nota_minima_pct: numero(b.nota) })),
       materias: Array.from(estado.materias, ([id, m]) => ({ id_materia: Number(id), qtd_questoes: numero(m.qtd), pontos_por_questao: numero(m.pontos) || 1,
         bloco_indice: m.bloco === '' ? null : Number(m.bloco), peso_manual: numero(m.peso), topicos: Array.from(m.topicos, ([tid, peso]) => ({ id_topico: Number(tid), peso_manual: numero(peso) })) }))
@@ -140,7 +140,16 @@
     $('#titulo-edital').value = dados.titulo || '';
     $('#banca-alvo').value = prefs.banca_alvo || ''; $('#orgao-alvo').value = prefs.orgao_alvo || ''; $('#cargo-alvo').value = prefs.cargo_alvo || '';
     $('#data-prova').value = String(prefs.data_prova || '').slice(0, 10); $('#tamanho-sessao').value = prefs.tamanho_sessao || 20;
-    $('#modalidade').value = prefs.filtros?.modalidade || ''; $('#escolaridade').value = prefs.filtros?.escolaridade || '';
+    $('#modalidade').value = prefs.filtros?.modalidade || '';
+    const escolaridadeInicial = prefs.filtros?.escolaridade;
+    const escolaridadesSelecionadas = new Set(
+      (Array.isArray(escolaridadeInicial) ? escolaridadeInicial : [escolaridadeInicial])
+        .filter(Boolean)
+        .map(String)
+    );
+    $$('input[name="escolaridade[]"]').forEach(input => {
+      input.checked = escolaridadesSelecionadas.has(input.value);
+    });
     $('#ano-minimo').value = prefs.filtros?.ano_minimo || ''; $('#meta-diaria').value = prefs.filtros?.meta_diaria || prefs.meta_diaria || '';
     const mats = new Set(), tops = new Set();
     for (const m of dados.materias) {

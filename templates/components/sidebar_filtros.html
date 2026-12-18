@@ -98,12 +98,14 @@
 
         <h6 class="filter-section-title" data-filtro-grupo="tag"><i class="bi bi-tag"></i> TAG DA QUESTÃO</h6>
         <div class="filter-card mb-3">
-            <select name="tag" class="form-select filter-select">
-                <option value="" {% if not request.args.get('tag') %}selected{% endif %}>Todas as tags</option>
+            <div class="filter-list" id="list-tags" style="max-height: 180px;">
                 {% for tag in tags %}
-                <option value="{{ tag }}" {% if request.args.get('tag') == tag %}selected{% endif %}>{{ tag }}</option>
+                <div class="form-check item-filtro">
+                    <input class="form-check-input" type="checkbox" name="tag" value="{{ tag }}" id="tag{{ loop.index }}" {% if tag in request.args.getlist('tag') %}checked{% endif %}>
+                    <label class="form-check-label small w-100" for="tag{{ loop.index }}">{{ tag }}</label>
+                </div>
                 {% endfor %}
-            </select>
+            </div>
         </div>
 
         <h6 class="filter-section-title" data-filtro-grupo="modalidade"><i class="bi bi-command"></i> MODALIDADE</h6>
@@ -128,12 +130,16 @@
         </select>
 
         <h6 class="filter-section-title" data-filtro-grupo="escolaridade"><i class="bi bi-mortarboard"></i> ESCOLARIDADE</h6>
-        <select name="id_nivel" class="form-select filter-select">
-            <option value="">Todas</option>
-            {% for e in escolaridades %}
-            <option value="{{ e.id_nivel }}" {% if request.args.get('id_nivel') == e.id_nivel|string %}selected{% endif %}>{{ e.descritivo_nivel }}</option>
-            {% endfor %}
-        </select>
+        <div class="filter-card">
+            <div class="filter-list" id="list-escolaridades" style="max-height: 180px;">
+                {% for e in escolaridades %}
+                <div class="form-check item-filtro">
+                    <input class="form-check-input" type="checkbox" name="id_nivel" value="{{ e.id_nivel }}" id="nivel{{ e.id_nivel }}" {% if e.id_nivel|string in request.args.getlist('id_nivel') %}checked{% endif %}>
+                    <label class="form-check-label small w-100" for="nivel{{ e.id_nivel }}">{{ e.descritivo_nivel }}</label>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
     </div>
 
     <div class="col-lg-3">

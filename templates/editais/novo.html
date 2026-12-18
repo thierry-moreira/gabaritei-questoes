@@ -42,7 +42,17 @@
         <div class="col-md-4"><label for="orgao-alvo" class="form-label">Órgão-alvo</label><input id="orgao-alvo" class="form-control" list="lista-orgaos"><datalist id="lista-orgaos">{% for o in orgaos %}<option value="{{ o }}">{% endfor %}</datalist></div>
         <div class="col-md-4"><label for="cargo-alvo" class="form-label">Cargo-alvo</label><input id="cargo-alvo" class="form-control" list="lista-cargos"><datalist id="lista-cargos">{% for c in cargos %}<option value="{{ c }}">{% endfor %}</datalist></div>
         <div class="col-md-4"><label for="modalidade" class="form-label">Modalidade (filtro rígido)</label><select id="modalidade" class="form-select"><option value="">Todas</option>{% for m in modalidades %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div>
-        <div class="col-md-4"><label for="escolaridade" class="form-label">Escolaridade (filtro rígido)</label><select id="escolaridade" class="form-select"><option value="">Todas</option>{% for e in escolaridades %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></div>
+        <div class="col-md-4">
+          <span class="form-label" id="escolaridade-label">Escolaridade (filtro rígido)</span>
+          <div class="border rounded p-2" role="group" aria-labelledby="escolaridade-label" style="max-height: 180px; overflow-y: auto;">
+            {% for e in escolaridades %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="escolaridade[]" value="{{ e }}" id="escolaridade-{{ loop.index }}">
+              <label class="form-check-label" for="escolaridade-{{ loop.index }}">{{ e }}</label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
         <div class="col-md-4"><label for="ano-minimo" class="form-label">Ano mínimo</label><input id="ano-minimo" type="number" min="1900" max="2100" class="form-control"></div>
         <div class="col-md-4"><label for="data-prova" class="form-label">Data da prova</label><input id="data-prova" type="date" class="form-control"></div>
         <div class="col-md-4"><label for="tamanho-sessao" class="form-label">Questões por sessão</label><input id="tamanho-sessao" type="number" min="1" max="100" value="20" class="form-control"></div>

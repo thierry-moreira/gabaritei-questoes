@@ -7,20 +7,22 @@ begin
   select id,auth_id into v_a from public.usuarios where auth_id is not null order by id limit 1;
   select id,auth_id into v_b from public.usuarios where auth_id is not null and id<>v_a.id order by id limit 1;
   if v_a.id is null or v_b.id is null then raise exception 'São necessários dois usuários com auth_id'; end if;
-  select q.id_questao,s.id_topico,s.id_materia,a.id_alternativa into v_q
+  select q.id_questao,s.id_topico,s.id_materia,a.id_alternativa,v.descritivo_nivel into v_q
   from public.questoes q join public.subtopicos s on s.id_subtopico=q.id_subtopico
   join public.alternativas_questao a on a.id_questao=q.id_questao and a.is_correct is not null
-  where q.status='publicada' and exists(select 1 from public.alternativas_questao c where c.id_questao=q.id_questao and c.is_correct is true)
+  join public.view_questoes_completa v on v.id_questao=q.id_questao
+  where q.status='publicada' and v.descritivo_nivel is not null and exists(select 1 from public.alternativas_questao c where c.id_questao=q.id_questao and c.is_correct is true)
   order by q.id_questao,a.id_alternativa limit 1;
   if v_q.id_questao is null then raise exception 'Questão publicada com gabarito necessária'; end if;
   perform set_config('teste.user_a',v_a.id::text,false);perform set_config('teste.auth_a',v_a.auth_id::text,false);
   perform set_config('teste.auth_b',v_b.auth_id::text,false);perform set_config('teste.questao',v_q.id_questao::text,false);
   perform set_config('teste.alternativa',v_q.id_alternativa::text,false);perform set_config('teste.topico',v_q.id_topico::text,false);
   perform set_config('teste.materia',v_q.id_materia::text,false);
+  perform set_config('teste.escolaridade',v_q.descritivo_nivel,false);
 end $$;
 set local role authenticated;
 do $$
-declare v_edital integer;v_res jsonb;v_count integer;
+declare v_edital integer;v_res jsonb;v_count integer;v_excluir bigint[];
 begin
   perform set_config('request.jwt.claims',json_build_object('sub',current_setting('teste.auth_a'))::text,true);
   v_res:=public.fn_edital_salvar(current_setting('teste.user_a')::int,null,'TESTE V2 — rollback',
@@ -31,6 +33,10 @@ begin
     '{"tamanho_sessao":20,"filtros":{}}'::jsonb);
   v_edital:=(v_res->>'id_edital')::int;
   assert v_edital is not null,'Criação transacional falhou';
+  -- O pool tem corte aleatório; isola a questão escolhida para o teste ser determinístico.
+  select array_agg(v.id_questao) into v_excluir from public.view_questoes_completa v
+    where v.id_topico=current_setting('teste.topico')::bigint
+      and v.id_questao<>current_setting('teste.questao')::bigint;
   -- Resposta global anterior ao edital não pode contaminar suas métricas/pool.
   insert into public.historico_respostas(id_usuario,id_questao,id_alternativa_marcada,is_correct)
   select current_setting('teste.user_a'),current_setting('teste.questao')::int,
@@ -40,8 +46,28 @@ begin
   select coalesce(sum((t->>'resolvidas')::int),0) into v_count from jsonb_array_elements(v_res->'topicos') t;
   assert v_count=0,'Histórico global contaminou edital recém-criado';
   select count(*) into v_count from public.fn_edital_pool(current_setting('teste.user_a')::int,v_edital,
-    current_setting('teste.topico')::bigint,'inedita',10) where id_questao=current_setting('teste.questao')::int;
+    current_setting('teste.topico')::bigint,'inedita',10,v_excluir) where id_questao=current_setting('teste.questao')::int;
   assert v_count=1,'Resposta global tirou questão do pool inédita do edital';
+  -- Escolaridade múltipla usa OR e o formato antigo continua válido.
+  update public.editais_ciclo set filtros=jsonb_build_object('escolaridade',
+    jsonb_build_array('__ESCOLARIDADE_SEM_CORRESPONDENCIA__',current_setting('teste.escolaridade'))) where id_edital=v_edital;
+  select count(*) into v_count from public.fn_edital_pool(current_setting('teste.user_a')::int,v_edital,
+    current_setting('teste.topico')::bigint,'inedita',10,v_excluir) where id_questao=current_setting('teste.questao')::int;
+  assert v_count=1,'Lista com a escolaridade da questão não manteve o pool';
+  update public.editais_ciclo set filtros=jsonb_build_object('escolaridade',
+    jsonb_build_array('__ESCOLARIDADE_SEM_CORRESPONDENCIA__')) where id_edital=v_edital;
+  select count(*) into v_count from public.fn_edital_pool(current_setting('teste.user_a')::int,v_edital,
+    current_setting('teste.topico')::bigint,'inedita',10,v_excluir) where id_questao=current_setting('teste.questao')::int;
+  assert v_count=0,'Lista sem a escolaridade da questão não excluiu o pool';
+  update public.editais_ciclo set filtros=jsonb_build_object('escolaridade',current_setting('teste.escolaridade')) where id_edital=v_edital;
+  select count(*) into v_count from public.fn_edital_pool(current_setting('teste.user_a')::int,v_edital,
+    current_setting('teste.topico')::bigint,'inedita',10,v_excluir) where id_questao=current_setting('teste.questao')::int;
+  assert v_count=1,'Escolaridade legada em string deixou de funcionar';
+  update public.editais_ciclo set filtros='{"escolaridade":[]}'::jsonb where id_edital=v_edital;
+  select count(*) into v_count from public.fn_edital_pool(current_setting('teste.user_a')::int,v_edital,
+    current_setting('teste.topico')::bigint,'inedita',10,v_excluir) where id_questao=current_setting('teste.questao')::int;
+  assert v_count=1,'Lista vazia deveria aceitar qualquer escolaridade';
+  update public.editais_ciclo set filtros='{}'::jsonb where id_edital=v_edital;
   v_res:=public.fn_edital_registrar_resposta(current_setting('teste.user_a')::int,v_edital,
     current_setting('teste.questao')::int,current_setting('teste.alternativa')::int,
     '11111111-1111-4111-8111-111111111111',1234);

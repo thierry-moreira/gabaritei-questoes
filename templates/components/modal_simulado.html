@@ -25,13 +25,17 @@
                         </div>
 
                         <div class="col-lg-6">
-                            <label class="premium-label">ESCOLARIDADE DA PROVA</label>
-                            <select name="id_nivel" class="form-select premium-select">
-                                <option value="">Qualquer nível</option>
-                                {% for e in escolaridades %}
-                                <option value="{{ e.id_nivel }}">{{ e.descritivo_nivel }}</option>
-                                {% endfor %}
-                            </select>
+                            <div class="premium-filter-card">
+                                <label class="premium-label">ESCOLARIDADE DA PROVA</label>
+                                <div class="premium-filter-list" style="max-height: 180px;">
+                                    {% for e in escolaridades %}
+                                    <div class="form-check item-filtro rounded px-2 py-1">
+                                        <input class="form-check-input" type="checkbox" name="id_nivel[]" value="{{ e.id_nivel }}" id="sim_n{{ e.id_nivel }}">
+                                        <label class="form-check-label small d-block" for="sim_n{{ e.id_nivel }}">{{ e.descritivo_nivel }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
                         </div>
                     </div>
 
