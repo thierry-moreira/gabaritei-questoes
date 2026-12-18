@@ -4,7 +4,7 @@ from flask_login import current_user
 
 from banco_dados_aluno import supabase
 from extensoes import limiter
-from filtros_questoes import aplicar_filtro_hierarquico
+from filtros_questoes import aplicar_filtro_hierarquico, normalizar_tags_questao
 from utils import safe_execute, aluno_required
 
 simulado_bp = Blueprint('simulado', __name__)
@@ -371,6 +371,7 @@ def fazer_simulado(id_simulado):
         alts_por_questao[qid].append(alt)
 
     for q in questoes:
+        q['tags'] = normalizar_tags_questao(q)
         lista_alts = alts_por_questao.get(q['id_questao'], []) # type: ignore
         q['alternativas_questao'] = sorted(lista_alts, key=lambda x: x.get('letra', '')) # type: ignore
 
@@ -530,6 +531,7 @@ def baixar_pdf_simulado(id_simulado):
             alts_por_questao[qid].append(alt)
 
         for q in questoes:
+            q['tags'] = normalizar_tags_questao(q)
             lista_alts = alts_por_questao.get(q['id_questao'], []) # type: ignore
             q['alternativas_questao'] = sorted(lista_alts, key=lambda x: x.get('letra', '')) # type: ignore
             

@@ -15,6 +15,7 @@ from filtros_questoes import (
     aplicar_filtros_questoes,
     carregar_catalogos_filtros,
     normalizar_filtros,
+    normalizar_tags_questao,
 )
 from progresso_caderno import (
     atualizar_progresso_apos_resposta,
@@ -361,6 +362,7 @@ def resolver_questoes(materia_slug=None, topico_slug=None):
             ).append(alternativa)
 
     for q in questoes:
+        q['tags'] = normalizar_tags_questao(q)
         q['alternativas_questao'] = alternativas_por_questao.get(q['id_questao'], [])
         q['total_comentarios'] = contagens.get(q['id_questao'], 0)
 
@@ -408,6 +410,7 @@ def visualizar_questao_seo(materia_slug, topico_slug, id_questao):
         abort(404)
     
     questao = res.data
+    questao['tags'] = normalizar_tags_questao(questao)
     real_materia_slug = slugify(questao.get('nome_materia', 'geral'))
     real_topico_slug = slugify(questao.get('nome_topico', 'assunto'))
     

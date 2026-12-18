@@ -14,6 +14,8 @@ patcham).
 
 from __future__ import annotations
 
+from typing import Any
+
 from postgrest import CountMethod
 
 from banco_dados_aluno import supabase
@@ -82,7 +84,7 @@ def _escalar(fonte, nome):
         return None
     valor = fonte.get(nome)
     if isinstance(valor, (list, tuple, set)):
-        return valor[0] if valor else None
+        return next(iter(valor), None)
     return valor
 
 
@@ -101,6 +103,20 @@ def _id_positivo(valor, maximo=MAX_ID_INT4):
 def _ano_valido(valor):
     texto = str(valor).strip()
     return texto if len(texto) == 4 and texto.isdigit() else None
+
+
+def normalizar_tags_questao(questao):
+    """Devolve as tags atuais, com fallback somente para registros legados.
+
+    Um array vazio representa remoção explícita e, portanto, não reativa o
+    valor preservado na coluna legada ``tag``.
+    """
+    tags = questao.get("tags")
+    if isinstance(tags, list):
+        return tags
+
+    tag = questao.get("tag")
+    return [tag] if tag else []
 
 
 def _tag_valida(valor):
@@ -126,7 +142,7 @@ def normalizar_filtros(fonte):
     500): IDs precisam ser inteiros positivos, anos precisam ter 4 dígitos e
     `status`/`tipo_questao`/`tag` passam por allowlist.
     """
-    filtros = {}
+    filtros: dict[str, Any] = {}
     for nome in _CAMPOS_LISTA_ID:
         filtros[nome] = _lista_normalizada(fonte, nome, _id_positivo)
     filtros["ano"] = _lista_normalizada(fonte, "ano", _ano_valido)
@@ -318,7 +334,12 @@ def aplicar_filtros_questoes(
     if filtros.get("tipo_questao"):
         query = query.in_("tipo_questao", filtros["tipo_questao"])
     if filtros.get("tag"):
-        query = query.eq("tag", filtros["tag"])
+        tag = filtros["tag"]
+        # Questões antigas só usam o fallback quando ``tags`` é NULL. Um array
+        # vazio não contém a tag e não deve reaproveitar a coluna legada.
+        query = query.or_(
+            f"tags.cs.{{{tag}}},and(tags.is.null,tag.eq.{tag})"
+        )
 
     return query
 

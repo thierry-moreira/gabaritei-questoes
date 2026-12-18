@@ -15,6 +15,7 @@ from filtros_questoes import (
     aplicar_filtros_questoes,
     contar_questoes,
     normalizar_filtros,
+    normalizar_tags_questao,
 )
 
 class TestCadernoBlueprint(unittest.TestCase):
@@ -958,10 +959,39 @@ class TestCadernoBlueprint(unittest.TestCase):
     # Testes do criador de cadernos por filtros (contagem + geração)
     # -------------------------------------------------------------------------
 
-    def test_filtro_tag_normaliza_texto_e_aplica_correspondencia_exata(self):
-        """A tag normalizada é enviada como igualdade na view compartilhada."""
+    def test_normalizacao_tags_respeita_array_e_fallback_legado(self):
+        casos = (
+            (
+                'array com múltiplas tags tem precedência',
+                {'tags': ['Doutrina', 'Miscelânea'], 'tag': 'Jurisprudência/Súmula'},
+                ['Doutrina', 'Miscelânea'],
+            ),
+            (
+                'array vazio não reativa a tag legada',
+                {'tags': [], 'tag': 'Doutrina'},
+                [],
+            ),
+            (
+                'tags nulo usa a tag legada',
+                {'tags': None, 'tag': 'Doutrina'},
+                ['Doutrina'],
+            ),
+            (
+                'tags ausente usa a tag legada',
+                {'tag': 'Miscelânea'},
+                ['Miscelânea'],
+            ),
+            ('tags nulo sem tag legada fica vazio', {'tags': None, 'tag': None}, []),
+            ('colunas ausentes ficam vazias', {}, []),
+        )
+        for descricao, questao, esperado in casos:
+            with self.subTest(descricao=descricao):
+                self.assertEqual(normalizar_tags_questao(questao), esperado)
+
+    def test_filtro_tag_busca_no_array_e_no_legado_apenas_com_tags_nulo(self):
+        """A tag procurada pode estar no array ou somente na coluna legada."""
         query_view = MagicMock()
-        query_view.eq.return_value = query_view
+        query_view.or_.return_value = query_view
 
         filtros = normalizar_filtros({'tag': '  Jurisprudência/Súmula  '})
         resultado = aplicar_filtros_questoes(query_view, filtros)
@@ -972,7 +1002,11 @@ class TestCadernoBlueprint(unittest.TestCase):
             '',
         )
         self.assertIs(resultado, query_view)
-        query_view.eq.assert_called_once_with('tag', 'Jurisprudência/Súmula')
+        query_view.or_.assert_called_once_with(
+            'tags.cs.{Jurisprudência/Súmula},'
+            'and(tags.is.null,tag.eq.Jurisprudência/Súmula)'
+        )
+        query_view.eq.assert_not_called()
 
     @staticmethod
     def _query_filtros_encadeavel():

@@ -13,6 +13,7 @@ from filtros_questoes import (
     carregar_historico_respostas,
     contar_questoes,
     normalizar_filtros,
+    normalizar_tags_questao,
     selecionar_ids_questoes,
 )
 from progresso_caderno import (
@@ -259,6 +260,9 @@ def visualizar_caderno(id_caderno):
             res_detalhes = safe_execute(query_detalhes)
             if res_detalhes and res_detalhes.data:
                 questoes_lista = _reordenar_questoes(res_detalhes.data, ids_pagina)
+
+        for questao in questoes_lista:
+            questao['tags'] = normalizar_tags_questao(questao)
 
         return render_template('questoes/visualizar.html',
                                nome_caderno=nome_caderno,
