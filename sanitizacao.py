@@ -7,17 +7,28 @@ import nh3
 
 _TAGS_RICOS = {
     "a", "b", "blockquote", "br", "code", "col", "colgroup", "div",
-    "em", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "img",
+    "em", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "img",
     "li", "mark", "ol", "p", "pre", "span", "strong", "table",
     "tbody", "td", "tfoot", "th", "thead", "tr", "u", "ul",
 }
 _ATRIBUTOS_RICOS = {
     "a": {"href", "title", "target"},
+    "figure": {"style"},
     "img": {"src", "alt", "title", "width", "height", "loading"},
     "th": {"colspan", "rowspan"},
     "td": {"colspan", "rowspan"},
     "col": {"span"},
     "colgroup": {"span"},
+}
+_CLASSES_IMAGEM_EDITOR = {
+    "image",
+    "image_resized",
+    "image-style-align-left",
+    "image-style-align-center",
+    "image-style-align-right",
+    "image-style-block-align-left",
+    "image-style-block-align-center",
+    "image-style-block-align-right",
 }
 _PREFIXOS_IMAGEM_BASE64 = tuple(
     f"data:image/{mime};base64,"
@@ -44,6 +55,8 @@ _CLEANER = nh3.Cleaner(
     clean_content_tags={"script", "style", "iframe", "object", "embed", "form", "svg", "math"},
     attributes=_ATRIBUTOS_RICOS,
     attribute_filter=_filtrar_atributo_rico,
+    allowed_classes={"figure": _CLASSES_IMAGEM_EDITOR},
+    filter_style_properties={"width"},
     strip_comments=True,
     link_rel="noopener noreferrer",
     url_schemes={"http", "https", "mailto", "data"},

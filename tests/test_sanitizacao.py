@@ -43,9 +43,29 @@ class TestSanitizacaoHtmlRico(unittest.TestCase):
         limpo = sanitizar_html_rico(bruto)
 
         self.assertIn(f'src="{imagem}"', limpo)
+        self.assertIn('<figure class="image">', limpo)
         self.assertIn('alt="figura"', limpo)
         self.assertNotIn('href="data:', limpo)
         self.assertNotIn('data:image/svg+xml', limpo)
+
+    def test_preserva_alinhamento_e_largura_das_imagens_do_editor(self):
+        bruto = (
+            '<figure class="image image_resized image-style-align-right classe-invalida" '
+            'style="width:44.28%; position:fixed; background-image:url(javascript:alert(1))" '
+            'onclick="alert(1)"><img src="/imagem.png"></figure>'
+        )
+
+        limpo = sanitizar_html_rico(bruto)
+
+        self.assertIn('<figure', limpo)
+        self.assertIn('image', limpo)
+        self.assertIn('image_resized', limpo)
+        self.assertIn('image-style-align-right', limpo)
+        self.assertIn('width:44.28%', limpo)
+        self.assertNotIn('classe-invalida', limpo)
+        self.assertNotIn('position', limpo)
+        self.assertNotIn('background-image', limpo)
+        self.assertNotIn('onclick', limpo)
 
     def test_none_vira_texto_vazio_e_tipos_compostos_sao_rejeitados(self):
         self.assertEqual(sanitizar_html_rico(None), '')
